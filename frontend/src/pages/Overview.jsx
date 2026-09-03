@@ -1,0 +1,189 @@
+import React, { useEffect, useState } from "react";
+import {
+  ResponsiveContainer, ComposedChart, Line, XAxis, YAxis, CartesianGrid,
+  Tooltip, Legend, ReferenceLine,
+} from "recharts";
+import { api } from "../api.js";
+
+function fmtDate(d) {
+  return new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "2-digit" });
+}
+
+function ChangeChip({ value, label }) {
+  if (value === null || value === undefined) return null;
+  const dir = value >= 0 ? "up" : "down";
+  const arrow = value >= 0 ? "\u2191" : "\u2193";
+  return (
+    <span className={`chip ${dir}`}>
+      {arrow} {Math.abs(value).toFixed(2)}% <span style={{ color: "var(--ink-500)" }}>{label}</span>
+    </span>
+  );
+}
+
+export default function Overview() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    api.national(395).then(setData).catch((e) => setError(e.message));
+  }, []);
+
+  if (error) return <ErrorState error={error} />;
+  if (!data) return <div className="state-msg">Loading national index…</div>;
+
+  const merged = data.series.map((s) => ({
+    date: s.date,
+    index_value: s.index_value,
+    index_sa: s.index_sa,
+    forecast: null,
+  }));
+  const lastActualDate = merged.length ? merged[merged.length - 1].date : null;
+  const forecastPoints = data.forecast.map((f) => ({
+    date: f.date, index_value: null, index_sa: null, forecast: f.index_value,
+  }));
+  // bridge the two series so the forecast line connects to the last actual point
+  if (merged.length) {
+    forecastPoints.unshift({
+      date: merged[merged.length - 1].date,
+      forecast: merged[merged.length - 1].index_value,
+    });
+  }
+  const chartData = [...merged, ...forecastPoints];
+
+  const cpi = data.cpi_contribution;
+
+  return (
+    <>
+      <PageHead />
+
+      <div className="panel">
+        <div className="hero-row">
+          <div>
+            <div className="hero-number">{data.latest.index_value.toFixed(1)}</div>
+            <div className="hero-label">airis National &middot; base period = 100</div>
+          </div>
+          <div className="chip-row">
+            <ChangeChip value={data.latest.mom_pct} label="MoM" />
+            <ChangeChip value={data.latest.yoy_pct} label="YoY" />
+            <span className="chip">
+              {data.latest.coverage_pct?.toFixed(0)}% basket coverage &middot; {fmtDate(data.latest.date)}
+            </span>
+          </div>
+        </div>
+
+        <ResponsiveContainer width="100%" height={340}>
+          <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: -14, bottom: 0 }}>
+            <CartesianGrid stroke="var(--paper-line)" vertical={false} />
+            <XAxis
+              dataKey="date"
+              tickFormatter={fmtDate}
+              tick={{ fontSize: 11, fill: "var(--ink-500)" }}
+              minTickGap={48}
+              axisLine={{ stroke: "var(--paper-line)" }}
+              tickLine={false}
+            />
+            <YAxis
+              domain={["auto", "auto"]}
+              tick={{ fontSize: 11, fill: "var(--ink-500)" }}
+              axisLine={false}
+              tickLine={false}
+              width={40}
+            />
+            <Tooltip
+              labelFormatter={fmtDate}
+              formatter={(v, name) => [v?.toFixed?.(2), name]}
+              contentStyle={{ fontSize: 12.5, border: "1px solid var(--paper-line)", borderRadius: 6 }}
+            />
+            <Legend wrapperStyle={{ fontSize: 12 }} />
+            <ReferenceLine y={100} stroke="var(--ink-300)" strokeDasharray="3 3" />
+            <Line
+              type="monotone" dataKey="index_value" name="Daily index"
+              stroke="var(--ink-900)" strokeWidth={1.6} dot={false} isAnimationActive={false}
+            />
+            <Line
+              type="monotone" dataKey="index_sa" name="Seasonally adjusted"
+              stroke="var(--slate)" strokeWidth={1.8} dot={false} isAnimationActive={false}
+            />
+            <Line
+              type="monotone" dataKey="forecast" name="30-day nowcast"
+              stroke="var(--marigold)" strokeWidth={1.8} strokeDasharray="5 4" dot={false} isAnimationActive={false}
+            />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+
+      <div className="grid-2">
+        <div className="panel">
+          <div className="panel-title">Contribution to headline CPI</div>
+          <p className="panel-note">
+            Airfare's estimated weight inside the CPI basket is small, but its volatility
+            means it can move the transport sub-index sharply within a single month.
+          </p>
+          <table className="data">
+            <tbody>
+              <tr>
+                <td>Illustrative airfare weight in CPI basket</td>
+                <td className="num">{cpi.weight_pct}%</td>
+              </tr>
+              <tr>
+                <td>Latest YoY airfare inflation (airis)</td>
+                <td className="num">{cpi.yoy_pct !== null ? `${cpi.yoy_pct}%` : "—"}</td>
+              </tr>
+              <tr>
+                <td>Estimated contribution to headline CPI (YoY)</td>
+                <td className="num">{cpi.contribution_pp !== null ? `${cpi.contribution_pp} pp` : "—"}</td>
+              </tr>
+              <tr>
+                <td>Estimated contribution to headline CPI (MoM)</td>
+                <td className="num">{cpi.mom_contribution_pp !== null ? `${cpi.mom_contribution_pp} pp` : "—"}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div className="panel">
+          <div className="panel-title">Reading this chart</div>
+          <p className="panel-note" style={{ marginBottom: 12 }}>
+            The <strong>daily index</strong> (black) is the raw two-tier aggregate.
+            The <strong>seasonally adjusted</strong> line (slate) removes the recurring
+            May–June and festive-season bumps so month-to-month change reflects
+            genuine price movement. The <strong>nowcast</strong> (amber, dashed) is a
+            Holt linear-trend projection — indicative only.
+          </p>
+          <p className="panel-note" style={{ marginBottom: 0 }}>
+            Base period = first 30 days of collection, index = 100.
+          </p>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function PageHead() {
+  return (
+    <div className="page-head">
+      <div className="page-eyebrow">airis &middot; National headline</div>
+      <h1 className="page-title">Airfare Price Index</h1>
+      <p className="page-dek">
+        A passenger-weighted, geometric-mean price index built from continuous
+        scraping of 8 airline and OTA portals across a 16-route domestic basket —
+        designed to augment MoSPI's Consumer Price Index at daily, not monthly, frequency.
+      </p>
+    </div>
+  );
+}
+
+function ErrorState({ error }) {
+  return (
+    <>
+      <PageHead />
+      <div className="panel">
+        <div className="state-msg">
+          Could not load the index — is the backend running and has <code>python -m backend.seed</code> been run?
+          <br />
+          <span style={{ color: "var(--negative)" }}>{error}</span>
+        </div>
+      </div>
+    </>
+  );
+}

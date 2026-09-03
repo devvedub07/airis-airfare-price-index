@@ -1,0 +1,1018 @@
+<title>APIX Backend Brief</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+
+<style>
+  :root {
+    --paper:      #F2F4F1;
+    --surface:    #FBFCFA;
+    --surface-2:  #E9ECE7;
+    --ink:        #161B19;
+    --ink-soft:   #58625E;
+    --ink-faint:  #838D89;
+    --rule:       #D6DBD4;
+    --rule-soft:  #E4E8E2;
+    --teal:       #1E4B49;
+    --teal-lift:  #2C6D6A;
+    --ochre:      #A76A16;
+    --ochre-wash: #F6EDDE;
+    --bad:        #97382B;
+    --good:       #2E6A4E;
+
+    --f-display: "Spectral", Georgia, "Times New Roman", serif;
+    --f-body: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+    --measure: 68ch;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper:      #0E1211;
+      --surface:    #161B19;
+      --surface-2:  #1D2422;
+      --ink:        #E6EAE6;
+      --ink-soft:   #9AA49F;
+      --ink-faint:  #6E7873;
+      --rule:       #29312E;
+      --rule-soft:  #1F2724;
+      --teal:       #6FB4AE;
+      --teal-lift:  #8FCCC6;
+      --ochre:      #D8A155;
+      --ochre-wash: #241C0F;
+      --bad:        #D67F6D;
+      --good:       #6FB58C;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --paper:      #0E1211;
+    --surface:    #161B19;
+    --surface-2:  #1D2422;
+    --ink:        #E6EAE6;
+    --ink-soft:   #9AA49F;
+    --ink-faint:  #6E7873;
+    --rule:       #29312E;
+    --rule-soft:  #1F2724;
+    --teal:       #6FB4AE;
+    --teal-lift:  #8FCCC6;
+    --ochre:      #D8A155;
+    --ochre-wash: #241C0F;
+    --bad:        #D67F6D;
+    --good:       #6FB58C;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--f-body);
+    font-size: 15px;
+    line-height: 1.62;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 0 24px 96px;
+  }
+
+  /* ---------- masthead ---------- */
+
+  .masthead {
+    padding: 52px 0 28px;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .eyebrow {
+    font-family: var(--f-mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin: 0 0 18px;
+  }
+
+  .masthead h1 {
+    font-family: var(--f-display);
+    font-weight: 600;
+    font-size: clamp(2.6rem, 6vw, 4rem);
+    line-height: 1.02;
+    letter-spacing: -0.02em;
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  .masthead h1 .dim { color: var(--ink-soft); font-weight: 400; }
+
+  .standfirst {
+    font-family: var(--f-display);
+    font-size: clamp(1.05rem, 2.2vw, 1.3rem);
+    line-height: 1.5;
+    color: var(--ink-soft);
+    max-width: 58ch;
+    margin: 18px 0 0;
+    text-wrap: pretty;
+  }
+
+  .thesis {
+    margin-top: 30px;
+    padding: 20px 24px;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--teal);
+  }
+
+  .thesis .tag {
+    font-family: var(--f-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--teal);
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  .thesis p { margin: 0; max-width: 62ch; }
+
+  /* ---------- section scaffolding ---------- */
+
+  section { margin-top: 60px; }
+
+  .sec-head {
+    display: grid;
+    grid-template-columns: 3.25rem 1fr;
+    align-items: baseline;
+    gap: 0 12px;
+    border-bottom: 1px solid var(--rule);
+    padding-bottom: 10px;
+    margin-bottom: 26px;
+  }
+
+  .sec-num {
+    font-family: var(--f-mono);
+    font-size: 12px;
+    color: var(--ochre);
+    letter-spacing: 0.06em;
+  }
+
+  .sec-head h2 {
+    font-family: var(--f-display);
+    font-weight: 600;
+    font-size: clamp(1.4rem, 3vw, 1.85rem);
+    letter-spacing: -0.01em;
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  .sec-head .file {
+    grid-column: 2;
+    font-family: var(--f-mono);
+    font-size: 12px;
+    color: var(--ink-faint);
+    margin-top: 4px;
+  }
+
+  .body-col { max-width: var(--measure); }
+
+  p { margin: 0 0 15px; }
+  p:last-child { margin-bottom: 0; }
+
+  h3 {
+    font-family: var(--f-body);
+    font-weight: 600;
+    font-size: 0.95rem;
+    letter-spacing: 0.01em;
+    margin: 30px 0 10px;
+  }
+
+  strong { font-weight: 600; }
+  em { font-style: italic; }
+
+  code {
+    font-family: var(--f-mono);
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 1px 5px;
+    border-radius: 2px;
+  }
+
+  a { color: var(--teal); }
+
+  /* ---------- crux note ---------- */
+
+  .crux {
+    border-left: 3px solid var(--ochre);
+    background: var(--ochre-wash);
+    padding: 16px 20px;
+    margin: 22px 0;
+    max-width: var(--measure);
+  }
+
+  .crux .tag {
+    font-family: var(--f-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ochre);
+    display: block;
+    margin-bottom: 7px;
+  }
+
+  .crux p {
+    font-family: var(--f-display);
+    font-size: 1.06rem;
+    line-height: 1.5;
+    margin: 0;
+  }
+
+  /* ---------- the 90-second version ---------- */
+
+  .pitch {
+    margin-top: 44px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+  }
+
+  .pitch-step {
+    background: var(--surface);
+    padding: 20px 20px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .pitch-step .n {
+    font-family: var(--f-mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--ochre);
+  }
+
+  .pitch-step .t {
+    font-family: var(--f-display);
+    font-size: 1.08rem;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .pitch-step .d {
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--ink-soft);
+  }
+
+  /* ---------- pipeline flow ---------- */
+
+  .flow-scroll { overflow-x: auto; padding-bottom: 8px; margin: 4px 0 8px; }
+
+  .flow {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    min-width: 780px;
+  }
+
+  .flow-step {
+    flex: 1 1 0;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    padding: 13px 14px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .flow-step + .flow-step { border-left: none; }
+
+  .flow-step .fname {
+    font-family: var(--f-mono);
+    font-size: 11.5px;
+    color: var(--teal);
+    letter-spacing: -0.01em;
+  }
+
+  .flow-step .frole {
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--ink-soft);
+  }
+
+  .flow-note {
+    font-family: var(--f-mono);
+    font-size: 11px;
+    color: var(--ink-faint);
+    letter-spacing: 0.04em;
+  }
+
+  /* ---------- tables ---------- */
+
+  .table-scroll { overflow-x: auto; margin: 20px 0; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    min-width: 540px;
+  }
+
+  th {
+    text-align: left;
+    font-family: var(--f-mono);
+    font-weight: 500;
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    padding: 0 14px 8px 0;
+    border-bottom: 1px solid var(--ink);
+    vertical-align: bottom;
+  }
+
+  td {
+    padding: 11px 14px 11px 0;
+    border-bottom: 1px solid var(--rule-soft);
+    vertical-align: top;
+    line-height: 1.5;
+  }
+
+  tr:last-child td { border-bottom: none; }
+
+  td.mono, th.mono, .num {
+    font-family: var(--f-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  td.key { color: var(--ink); font-weight: 500; white-space: nowrap; }
+  .fail { color: var(--bad); }
+  .fix  { color: var(--good); }
+
+  /* ---------- formula ---------- */
+
+  .formula {
+    font-family: var(--f-mono);
+    font-size: 13px;
+    line-height: 1.75;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--teal);
+    padding: 16px 20px;
+    margin: 18px 0;
+    overflow-x: auto;
+    white-space: pre;
+    color: var(--ink);
+  }
+
+  .tier {
+    margin: 26px 0;
+    border-top: 1px solid var(--rule);
+    padding-top: 20px;
+  }
+
+  .tier-label {
+    font-family: var(--f-mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--teal);
+    margin-bottom: 6px;
+  }
+
+  .tier h3 { margin: 0 0 10px; font-size: 1.05rem; font-family: var(--f-display); font-weight: 600; }
+
+  /* ---------- stat strip ---------- */
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 26px 32px;
+    margin: 26px 0 8px;
+    padding: 22px 0;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .stat .v {
+    font-family: var(--f-display);
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
+  .stat .l {
+    font-family: var(--f-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-top: 9px;
+    line-height: 1.45;
+  }
+
+  /* ---------- Q&A ---------- */
+
+  .qa { border-top: 1px solid var(--rule); }
+
+  .qa-item {
+    border-bottom: 1px solid var(--rule-soft);
+    padding: 18px 0;
+    display: grid;
+    grid-template-columns: 1.4rem 1fr;
+    gap: 0 12px;
+  }
+
+  .qa-item .mark {
+    font-family: var(--f-mono);
+    font-size: 12px;
+    color: var(--ochre);
+    line-height: 1.7;
+  }
+
+  .qa-q {
+    font-family: var(--f-display);
+    font-size: 1.06rem;
+    font-weight: 600;
+    line-height: 1.35;
+    margin: 0 0 7px;
+  }
+
+  .qa-a { margin: 0; color: var(--ink-soft); max-width: 66ch; }
+  .qa-a strong { color: var(--ink); font-weight: 600; }
+
+  /* ---------- run block ---------- */
+
+  .run {
+    font-family: var(--f-mono);
+    font-size: 12.5px;
+    line-height: 1.8;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    padding: 16px 20px;
+    overflow-x: auto;
+    white-space: pre;
+    margin: 18px 0 0;
+  }
+
+  .run .c { color: var(--ink-faint); }
+
+  /* ---------- closer ---------- */
+
+  .closer {
+    margin-top: 64px;
+    padding-top: 30px;
+    border-top: 2px solid var(--ink);
+  }
+
+  .closer p {
+    font-family: var(--f-display);
+    font-size: clamp(1.2rem, 2.6vw, 1.6rem);
+    line-height: 1.4;
+    max-width: 40ch;
+    margin: 0;
+    text-wrap: pretty;
+  }
+
+  .closer .attrib {
+    font-family: var(--f-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin-top: 22px;
+  }
+
+  ul.plain { margin: 0 0 15px; padding-left: 1.1rem; max-width: var(--measure); }
+  ul.plain li { margin-bottom: 7px; }
+
+  @media (max-width: 620px) {
+    .sec-head { grid-template-columns: 2.4rem 1fr; }
+    .wrap { padding: 0 18px 64px; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <p class="eyebrow">SIH26056 &nbsp;·&nbsp; MoSPI &nbsp;·&nbsp; Travel &amp; Tourism &nbsp;·&nbsp; Backend reference</p>
+    <h1>APIX <span class="dim">— the index engine</span></h1>
+    <p class="standfirst">A real-time airfare price index for India: what the backend does, why each statistical choice was made, and how to defend it in the room.</p>
+
+    <div class="thesis">
+      <span class="tag">The one sentence</span>
+      <p>Airfare is one of the most volatile items in the CPI basket, but MoSPI prices it monthly with a publication lag. This backend prices it <strong>daily</strong> and turns those prices into a statistically defensible <strong>index</strong> — not an average — using the same two-tier construction the CPI itself uses.</p>
+    </div>
+  </header>
+
+  <div class="pitch">
+    <div class="pitch-step">
+      <span class="n">01</span>
+      <span class="t">The problem</span>
+      <span class="d">Airfare is among the most volatile CPI items, yet it is priced monthly and published late. We price it every day.</span>
+    </div>
+    <div class="pitch-step">
+      <span class="n">02</span>
+      <span class="t">Why naive scraping fails</span>
+      <span class="d">A fare is a price <em>surface</em> — route × days-to-departure — not a price. Four specific failure modes follow from that.</span>
+    </div>
+    <div class="pitch-step">
+      <span class="n">03</span>
+      <span class="t">The construction</span>
+      <span class="d">Geometric-mean cells → Jevons relatives → weighted geometric across booking windows → Laspeyres across routes.</span>
+    </div>
+    <div class="pitch-step">
+      <span class="n">04</span>
+      <span class="t">Beyond the index</span>
+      <span class="d">Seasonal adjustment, MoM/YoY, CPI contribution in percentage points, same-day surge alerts, an auditable nowcast.</span>
+    </div>
+    <div class="pitch-step">
+      <span class="n">05</span>
+      <span class="t">Production shape</span>
+      <span class="d">Adapter pattern isolates scraping from statistics. robots.txt honoured, rate-limited, every run audit-logged.</span>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="v">640</div><div class="l">cells scraped<br>per day</div></div>
+    <div class="stat"><div class="v">16 × 5 × 8</div><div class="l">routes ×<br>windows × sources</div></div>
+    <div class="stat"><div class="v">395</div><div class="l">days of<br>seeded history</div></div>
+    <div class="stat"><div class="v">~670k</div><div class="l">raw quotes<br>in the database</div></div>
+    <div class="stat"><div class="v">7</div><div class="l">REST<br>endpoints</div></div>
+  </div>
+
+  <!-- ================= PIPELINE ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">§ 00</span>
+      <h2>The pipeline</h2>
+      <span class="file">the order the data moves</span>
+    </div>
+
+    <div class="flow-scroll">
+      <div class="flow">
+        <div class="flow-step"><span class="fname">config.py</span><span class="frole">Defines the basket — what to measure</span></div>
+        <div class="flow-step"><span class="fname">scrapers/</span><span class="frole">Collect raw quotes via one adapter interface</span></div>
+        <div class="flow-step"><span class="fname">cleaning.py</span><span class="frole">Flag bad observations — never delete</span></div>
+        <div class="flow-step"><span class="fname">db.py</span><span class="frole">Persist raw, computed, and the audit trail</span></div>
+        <div class="flow-step"><span class="fname">index_engine.py</span><span class="frole">Cells → relatives → route → national</span></div>
+        <div class="flow-step"><span class="fname">seed.py</span><span class="frole">Orchestrate a year of history, once</span></div>
+        <div class="flow-step"><span class="fname">main.py</span><span class="frole">Serve it over 7 REST endpoints</span></div>
+      </div>
+    </div>
+    <p class="flow-note">quotes → cells → relatives → route index → national index → SA · growth · alerts · nowcast</p>
+  </section>
+
+  <!-- ================= 1 CONFIG ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">§ 01</span>
+      <h2>The basket</h2>
+      <span class="file">config.py</span>
+    </div>
+
+    <div class="body-col">
+      <p>Everything a statistician would want to tune sits in one file, deliberately. Nothing about the basket is hard-coded downstream.</p>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>Component</th><th>Contents</th><th>Statistical role</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="key">16 routes</td>
+            <td>DEL–BOM, DEL–BLR, BOM–BLR, DEL–CCU … each with a passenger-share <code>weight</code></td>
+            <td>Upper-tier <strong>Laspeyres weights</strong>. Illustrative now, modelled on DGCA traffic; production swaps in the official DGCA passenger-carried tables.</td>
+          </tr>
+          <tr>
+            <td class="key">5 booking windows</td>
+            <td class="mono">W01 · W07 · W15 · W30 · W60</td>
+            <td>Days before departure, each with a <code>consumer_weight</code> = share of tickets actually sold in that window.</td>
+          </tr>
+          <tr>
+            <td class="key">8 sources</td>
+            <td>4 OTAs (MakeMyTrip, Goibibo, Yatra, Cleartrip) + 4 airlines (IndiGo, Air India, Akasa, SpiceJet)</td>
+            <td>Each carries a <code>bias</code> multiplier modelling systematic level differences — convenience fees against cashback.</td>
+          </tr>
+          <tr>
+            <td class="key">Parameters</td>
+            <td class="mono">base 100 · band ₹700–90,000 · MAD 3.5 · z 2.5 / 14d · CPI weight 0.15%</td>
+            <td>Every threshold in the system is a named constant here, so a reviewer can change one number and re-run.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="crux">
+      <span class="tag">Say this</span>
+      <p>The sampling frame is 16 routes × 5 booking windows × 8 sources = <strong>640 elementary cells collected every day</strong>. Swapping in MoSPI's official weights is a one-file edit, not a rewrite.</p>
+    </div>
+  </section>
+
+  <!-- ================= 2 SCRAPERS ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">§ 02</span>
+      <h2>Collection, behind an adapter</h2>
+      <span class="file">scrapers/base.py · live.py · synthetic.py</span>
+    </div>
+
+    <div class="crux">
+      <span class="tag">The architectural point</span>
+      <p>The index engine never talks to a website. It talks to <code>FareSource.fetch()</code>, which returns a list of <code>RawQuote</code>.</p>
+    </div>
+
+    <div class="body-col">
+      <p>Three consequences worth stating out loud: adding a new portal is roughly forty lines of adapter and the statistical code never changes; when an OTA redesigns its DOM nothing downstream breaks; and the compliance machinery lives in the base class where every source inherits it.</p>
+    </div>
+
+    <h3>Built into the base class</h3>
+    <ul class="plain">
+      <li>A <code>RateLimiter</code> — 0.5 requests/second per host, with jitter, so the traffic pattern does not look like a bot.</li>
+      <li><code>robots_allows()</code> reads and honours <code>robots.txt</code> before the first request to a host — and <strong>fails closed</strong>, never open.</li>
+      <li>Rotating user agents and an <code>en-IN</code> accept-language header.</li>
+    </ul>
+
+    <h3>Two live adapters, because Indian portals split into two camps</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Adapter</th><th>Stack</th><th>Cost</th><th>For</th></tr></thead>
+        <tbody>
+          <tr><td class="key">StaticHtmlSource</td><td>httpx + BeautifulSoup</td><td class="mono">~0.3 s/query</td><td>Server-rendered results pages or a JSON search endpoint</td></tr>
+          <tr><td class="key">RenderedSource</td><td>Playwright, headless Chromium</td><td class="mono">~4–8 s/query</td><td>JavaScript SPAs that build the results list after an XHR round trip</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="body-col">
+      <p>Selectors live in <code>SELECTOR_REGISTRY</code>, a <strong>config dict rather than code</strong> — when a portal ships a redesign an analyst edits an entry instead of waiting for a developer.</p>
+    </div>
+
+    <h3>Compliance posture — the part a government deployment is judged on</h3>
+    <ul class="plain">
+      <li>robots.txt checked and honoured; one request every two seconds per host with jitter; no parallel hammering.</li>
+      <li>Only publicly displayed, non-personal price data is retained.</li>
+      <li>Every run logged in <code>scrape_runs</code> with counts, for auditability.</li>
+      <li>The intended production path is a formal data-sharing arrangement with airlines and OTAs under the <strong>Collection of Statistics Act, 2008</strong> — with scraping as the fallback and the bootstrap mechanism, not the end state.</li>
+    </ul>
+  </section>
+
+  <!-- ================= 3 SYNTHETIC ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">§ 03</span>
+      <h2>The synthetic generator</h2>
+      <span class="file">scrapers/synthetic.py — lead with <em>why</em></span>
+    </div>
+
+    <div class="crux">
+      <span class="tag">Lead with this, don't wait to be asked</span>
+      <p>A live scraper cannot backfill history. On day one of a real deployment you have one data point and nothing to compare it to. To demonstrate and validate the statistical engine — which <em>is</em> the subject of this problem statement — you need a year of plausible history.</p>
+    </div>
+
+    <div class="body-col">
+      <p>So it is generated from an explicit structural model, every term of which is a documented real driver of Indian domestic airfare:</p>
+    </div>
+
+    <div class="formula">fare = base_route_fare
+     × lead_time_surcharge     booking curve: 1.95× at 1 day → 0.92× at 60
+     × long_run_trend          exp(0.06·t/365) ≈ 6% annualised fuel/capacity drift
+     × annual_seasonality      two sine terms: May–Jun holidays, Oct–Dec festive
+     × day_of_week             Fri 1.09, Sun 1.08, Tue/Wed ≈ 0.94
+     × portal_bias             convenience fee vs. cashback
+     × promo_shock             4% of days, 8–22% off
+     × lognormal_noise         inventory bucket randomness
+     × event_shock             three scripted narrative shocks</div>
+
+    <h3>Three shocks you can point at on the chart</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Event</th><th class="mono">Impact</th><th class="mono">Duration</th><th>Shape</th></tr></thead>
+        <tbody>
+          <tr><td class="key">ATF price spike</td><td class="mono">+11%</td><td class="mono">45 days</td><td>Ramped in and out with a sine — not an unrealistic step function</td></tr>
+          <tr><td class="key">Festive demand peak (Diwali)</td><td class="mono">+16%</td><td class="mono">30 days</td><td>Same</td></tr>
+          <tr><td class="key">Capacity withdrawal by a carrier</td><td class="mono">+9%</td><td class="mono">25 days</td><td>Same</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="crux">
+      <span class="tag">The killer line</span>
+      <p>Because the model is explicit, we know the ground truth — so we can verify that the index engine recovers it. That is a <strong>validation strategy</strong>, not a shortcut.</p>
+    </div>
+
+    <div class="body-col">
+      <p>It also injects realistic failure on purpose: 90% source success per cell, plus 1.5% of scrapes failing outright to a bot wall or timeout — so the missing-data path is genuinely exercised rather than assumed away.</p>
+    </div>
+  </section>
+
+  <!-- ================= 4 CLEANING ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">§ 04</span>
+      <h2>Noise into observation</h2>
+      <span class="file">cleaning.py</span>
+    </div>
+
+    <div class="body-col">
+      <p>Scraped fares are dirty in four specific ways. Each gets its own rule — and the rules are named in the rejection reason, so the failure is legible after the fact.</p>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Problem</th><th>Example</th><th>Rule</th></tr></thead>
+        <tbody>
+          <tr><td class="key">Parse error</td><td>A ₹ regex catching the "2" from "2 stops"</td><td>Plausibility band ₹700 – ₹90,000</td></tr>
+          <tr><td class="key">Wrong product</td><td>Business class leaking into an economy one-way query</td><td>Same band, plus the cabin filter at query time</td></tr>
+          <tr><td class="key">Genuine outlier</td><td>The last unsold seat at 4×</td><td><strong>MAD filter within each elementary cell</strong></td></tr>
+          <tr><td class="key">Duplicate</td><td>The same itinerary listed twice by one OTA</td><td>Dedupe on (source, route, departure, fare)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="body-col">
+      <p>The outlier test is the <strong>Iglewicz–Hoaglin modified z-score</strong>:</p>
+    </div>
+
+    <div class="formula">z = 0.6745 · (x − median) / MAD          reject when |z| &gt; 3.5</div>
+
+    <div class="body-col">
+      <p>It uses the median and the median absolute deviation rather than mean and standard deviation, <em>so a single extreme fare cannot inflate the spread and thereby hide itself.</em></p>
+    </div>
+
+    <div class="crux">
+      <span class="tag">The design principle</span>
+      <p>Flag, never delete. Rejected rows stay in the database with <code>is_valid = False</code> and a <code>reject_reason</code> — which means the <strong>rejection rate itself becomes a published quality indicator</strong>, exactly what an official statistic needs.</p>
+    </div>
+  </section>
+
+  <!-- ================= 5 INDEX ENGINE ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">§ 05</span>
+      <h2>The part that makes it a statistic</h2>
+      <span class="file">index_engine.py — the core of the pitch</span>
+    </div>
+
+    <div class="body-col">
+      <p>Frame this as four problems a naive average fails, then give the standard national-statistical-office answer to each. This section is where the marks are.</p>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th class="mono">#</th><th>The failure mode</th><th>The fix</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="key mono fail">P1</td>
+            <td><span class="fail">An airfare is not a price, it is a price <em>surface</em></span> over days-to-departure. Averaging a 1-day fare with a 60-day fare measures your sampling calendar, not inflation.</td>
+            <td><span class="fix">The elementary cell definition</span> — you only ever compare like with like.</td>
+          </tr>
+          <tr>
+            <td class="key mono fail">P2</td>
+            <td><span class="fail">Fare distributions are right-skewed and heavy-tailed.</span> An arithmetic mean tracks the tail, not the typical consumer.</td>
+            <td><span class="fix">The geometric mean</span> inside every cell.</td>
+          </tr>
+          <tr>
+            <td class="key mono fail">P3</td>
+            <td><span class="fail">Portals differ in level</span> — convenience fees, cashback, exclusive fares. Anything built on price levels moves when the source mix changes.</td>
+            <td><span class="fix">Working in relatives, not levels</span> — a constant portal bias cancels in the ratio.</td>
+          </tr>
+          <tr>
+            <td class="key mono fail">P4</td>
+            <td><span class="fail">Coverage is never complete.</span> Some scrapes fail. The index must not jump because one route went missing on a Tuesday.</td>
+            <td><span class="fix">Renormalising weights</span> over what was actually observed, and disclosing coverage.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="tier">
+      <div class="tier-label">Tier 1 — elementary aggregation · no weights available inside the cell</div>
+      <h3>Geometric-mean cells, then a Jevons relative</h3>
+      <div class="body-col">
+        <p>Group observations into elementary cells of <code>(collection_date × route × booking_window)</code>, take the geometric mean of fares in each, and form a price relative against the base period — the first 30 days of collection.</p>
+      </div>
+      <div class="formula">cell_price(t)  =  exp( mean( ln fare ) )   within one cell
+relative(t)   =  cell_price(t) / cell_price(base)</div>
+      <div class="body-col">
+        <p><strong>Why not the arithmetic mean?</strong> A route where half the fares double and half halve has an <em>unchanged</em> geometric mean — correct, the typical traveller is no worse off — but a <strong>25% higher arithmetic mean</strong>.</p>
+        <p><strong>Why not the median?</strong> The geometric mean uses every observation, so it is far less jumpy on the small samples a single route-day actually gives you.</p>
+      </div>
+    </div>
+
+    <div class="tier">
+      <div class="tier-label">Tier 2 — aggregation · weights available</div>
+      <h3>Geometric across windows, arithmetic across routes</h3>
+      <div class="formula">route_index    = 100 · exp( Σ wᵢ·ln(relativeᵢ) / Σ wᵢ )      windows, geometric
+national_index = Σ wᵣ · index_r / Σ wᵣ                      routes, arithmetic (Laspeyres)</div>
+      <div class="body-col">
+        <p><strong>Geometric across booking windows</strong>, because the windows are the same product bought at different times; a multiplicative average keeps the index invariant to which window you treat as the reference.</p>
+        <p><strong>Arithmetic across routes</strong>, because these weights are expenditure-type shares. The question at this tier is "what happened to the total airfare bill of the average traveller", which is an additive question.</p>
+        <p>Both tiers divide by <code>Σ w</code> rather than by 1.0 — that renormalisation over what was observed is the fix for P4 — and the engine reports <code>coverage_pct</code>, the share of the <em>weighted</em> basket seen that day, so coverage is disclosed rather than hidden.</p>
+      </div>
+      <div class="crux">
+        <span class="tag">If they probe one thing, it is this</span>
+        <p>The geometric/arithmetic asymmetry between the two tiers is the single most defensible decision in the codebase — and it is the same design the CPI itself uses.</p>
+      </div>
+    </div>
+
+    <h3>Post-processing</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Function</th><th>What it does</th><th>The honest caveat</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="key">seasonal_adjust()</td>
+            <td>Classical multiplicative decomposition, <code>I = T × S × Irregular</code>. Trend is a 31-day centred moving average; seasonal factor is the mean of (index ÷ trend) by calendar month, normalised to 1 so the adjustment is unbiased.</td>
+            <td>With a longer series MoSPI would use X-13ARIMA-SEATS. This is the same idea in fifteen lines, and it is labelled indicative.</td>
+          </tr>
+          <tr>
+            <td class="key">add_growth_rates()</td>
+            <td>MoM and YoY computed on the <strong>monthly mean</strong> of the daily index.</td>
+            <td>A daily YoY is noise, and CPI is published monthly — the monthly mean is the honest comparison.</td>
+          </tr>
+          <tr>
+            <td class="key">cpi_contribution()</td>
+            <td><code>contribution (pp) = basket_weight × airfare_inflation</code>. At a 0.15% weight, a 20% airfare surge adds ≈ <strong>0.03 pp</strong> to headline CPI.</td>
+            <td>Own the smallness and turn it — see the Q&amp;A below.</td>
+          </tr>
+          <tr>
+            <td class="key">detect_surges()</td>
+            <td>Per route, take <code>Δln(index)</code>, compute a rolling 14-day mean and standard deviation, flag <code>|z| &gt; 2.5</code> as a spike or a drop.</td>
+            <td>The operational payoff: the same pipeline that measures inflation gives the regulator a same-day tariff-spike alert.</td>
+          </tr>
+          <tr>
+            <td class="key">holt_forecast()</td>
+            <td>Holt's linear (double) exponential smoothing, <code>α = 0.25</code>, <code>β = 0.08</code>, 30-day horizon.</td>
+            <td>Deliberately simple. A nowcast a statistician can audit line by line beats a black box for an official statistic. Published as indicative only.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= 6 DB + SEED ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">§ 06</span>
+      <h2>Storage and bootstrap</h2>
+      <span class="file">db.py · seed.py</span>
+    </div>
+
+    <div class="body-col">
+      <p>Four tables, mirroring the four stages of the pipeline. SQLite through SQLAlchemy, with a composite index on <code>(collection_date, route_code, booking_window)</code> — the elementary cell key, which is the join the engine hits hardest.</p>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Table</th><th>Holds</th></tr></thead>
+        <tbody>
+          <tr><td class="key">routes</td><td>The basket and its passenger-share weights</td></tr>
+          <tr><td class="key">fare_quotes</td><td>One observed price — <strong>the raw statistical unit</strong> — including the rejected ones, with their reason</td></tr>
+          <tr><td class="key">index_values</td><td>Computed points at <code>level ∈ {NATIONAL, ROUTE, WINDOW}</code>, with <code>index_sa</code>, <code>mom_pct</code>, <code>yoy_pct</code>, <code>coverage_pct</code></td></tr>
+          <tr><td class="key">scrape_runs</td><td><strong>The audit trail</strong> — started, finished, mode, targets, collected, rejected, status, note</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="crux">
+      <span class="tag">Worth a sentence</span>
+      <p>That audit table matters more than it looks. It is the difference between a dashboard and an official statistic: every published number traces back to a logged collection run.</p>
+    </div>
+
+    <div class="body-col">
+      <p><code>seed.py</code> generates 395 days of history — more than a year, so year-on-year has something to compare against — which comes to roughly 670,000 raw quotes: 640 cells a day, ~90% source success, two to four itineraries each, over 395 days. Then <code>clean()</code> → persist raw → <code>compute_all()</code> → persist index → close out the run record with the rejection rate. Sixty to ninety seconds.</p>
+      <p>Switching <code>mode="synthetic"</code> to <code>mode="live"</code> here, and filling in the real CSS selectors, points <strong>the identical cleaning and index pipeline</strong> at real data. The statistics do not change. That is the whole point of the adapter boundary.</p>
+    </div>
+  </section>
+
+  <!-- ================= 7 API ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">§ 07</span>
+      <h2>The service layer</h2>
+      <span class="file">main.py — thin on purpose</span>
+    </div>
+
+    <div class="body-col">
+      <p>All statistical logic lives in <code>index_engine.py</code> and <code>cleaning.py</code>. This module only serves it.</p>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Endpoint</th><th>Returns</th></tr></thead>
+        <tbody>
+          <tr><td class="key mono">GET /api/health</td><td>Liveness</td></tr>
+          <tr><td class="key mono">GET /api/meta</td><td>Basket, windows, sources, CPI weight — the "About this index" panel</td></tr>
+          <tr><td class="key mono">GET /api/index/national</td><td>Daily series + seasonally adjusted series + MoM/YoY + 30-day nowcast + CPI contribution, in one call</td></tr>
+          <tr><td class="key mono">GET /api/index/routes</td><td>Latest value and 120-day series per route, sorted by basket weight</td></tr>
+          <tr><td class="key mono">GET /api/alerts</td><td>Surge and drop alerts from the route-level index, top 25</td></tr>
+          <tr><td class="key mono">GET /api/quality</td><td>Rejection rates by reason, accept rate by source, the last ten runs</td></tr>
+          <tr><td class="key mono">GET /api/route/{code}/fares</td><td>Raw fare points — <strong>including rejected ones and why</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="crux">
+      <span class="tag">Point at the last row</span>
+      <p>That drill-down is deliberate: it is the endpoint that proves this is not a black box. A judge can click a route and see the individual quotes, which ones were rejected, and the rule that rejected them.</p>
+    </div>
+  </section>
+
+  <!-- ================= Q&A ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">§ 08</span>
+      <h2>What they will ask</h2>
+      <span class="file">and the answer that lands</span>
+    </div>
+
+    <div class="qa">
+      <div class="qa-item">
+        <span class="mark">Q</span>
+        <div>
+          <p class="qa-q">"So this is just synthetic data?"</p>
+          <p class="qa-a">The <strong>collection</strong> is synthetic for the demo; the <strong>statistics are real and are the deliverable</strong>. A live scraper cannot backfill a year of history, and the problem statement asks for an index — which needs history to exist at all. The live adapters are written and sit behind the same interface; <code>live.py</code> is in the repo, not on a roadmap slide.</p>
+        </div>
+      </div>
+      <div class="qa-item">
+        <span class="mark">Q</span>
+        <div>
+          <p class="qa-q">"Why geometric at one tier and arithmetic at the other?"</p>
+          <p class="qa-a">Inside a cell there are no weights and the distribution is heavy-tailed, so the geometric mean is the right elementary aggregate — and it makes the index invariant to a constant portal bias. Across routes the weights <em>are</em> expenditure shares, and the question becomes additive: what happened to the average traveller's total airfare bill. <strong>That is exactly how the CPI is built.</strong></p>
+        </div>
+      </div>
+      <div class="qa-item">
+        <span class="mark">Q</span>
+        <div>
+          <p class="qa-q">"Is the scraping legal?"</p>
+          <p class="qa-a">robots.txt is checked before the first request to any host and <strong>fails closed</strong>; requests are rate-limited with jitter; only publicly displayed, non-personal price data is retained; every run is audit-logged. And the intended production path is a formal data-sharing arrangement under the <strong>Collection of Statistics Act, 2008</strong> — scraping is the bootstrap, not the destination.</p>
+        </div>
+      </div>
+      <div class="qa-item">
+        <span class="mark">Q</span>
+        <div>
+          <p class="qa-q">"0.03 percentage points is tiny. Why does this matter?"</p>
+          <p class="qa-a">Because <strong>that 0.03 pp is currently estimated from a lagged, sparsely collected sample</strong>. We are not claiming to move headline CPI; we are replacing a guess with a daily, census-scale measurement — and delivering a same-day tariff-surge alert out of the same pipeline, which is what gets asked about in Parliament after every festival season.</p>
+        </div>
+      </div>
+      <div class="qa-item">
+        <span class="mark">Q</span>
+        <div>
+          <p class="qa-q">"What happens when a portal changes its layout?"</p>
+          <p class="qa-a">Selectors live in <code>SELECTOR_REGISTRY</code>, a config dict — an analyst edits an entry. The index engine never sees a DOM, so nothing statistical breaks. That is the entire reason for the adapter boundary.</p>
+        </div>
+      </div>
+      <div class="qa-item">
+        <span class="mark">Q</span>
+        <div>
+          <p class="qa-q">"How do you know the index is correct?"</p>
+          <p class="qa-a">The synthetic generator is an <strong>explicit structural model</strong> — trend, seasonality, booking curve, day-of-week, scripted shocks — so the ground truth is known in closed form, and we can check that the engine recovers the 6% annualised drift and the three shocks from the noisy quotes. You cannot do that against live data, which is a second reason the simulator exists.</p>
+        </div>
+      </div>
+      <div class="qa-item">
+        <span class="mark">Q</span>
+        <div>
+          <p class="qa-q">"Why not X-13ARIMA-SEATS, or a proper ML forecast?"</p>
+          <p class="qa-a">Both are the right answer at production scale and neither is honest at 395 days of history. We used classical decomposition and Holt's linear smoothing, labelled both indicative, and left the interfaces where the heavier methods drop in. <strong>For an official statistic, a method a statistician can audit line by line beats a black box.</strong></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= RUN ================= -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">§ 09</span>
+      <h2>Running it</h2>
+      <span class="file">two terminals, from the project root</span>
+    </div>
+
+    <div class="run"><span class="c"># terminal 1 — backend</span>
+pip3 install -r backend/requirements.txt --break-system-packages
+python3 -m backend.seed          <span class="c"># ~60–90 s, builds data/apix.db</span>
+python3 -m uvicorn backend.main:app --host 127.0.0.1 --port 8833
+
+<span class="c"># terminal 2 — frontend</span>
+cd frontend &amp;&amp; npm install &amp;&amp; npm run dev   <span class="c"># → http://127.0.0.1:5173</span></div>
+
+    <div class="body-col">
+      <p style="margin-top:16px">The seed step is required on a fresh clone — the dashboard is blank without it. Vite proxies <code>/api</code> to port 8833, so start the backend first. <code>./start_backend.sh</code> and <code>./start_frontend.sh</code> do the same thing and auto-seed if the database is missing.</p>
+    </div>
+  </section>
+
+  <div class="closer">
+    <p>"We didn't build a fare tracker. We built the elementary aggregation formula a national statistical office would actually accept — and then wired a scraper to it."</p>
+    <p class="attrib">APIX · SIH26056 · backend reference</p>
+  </div>
+
+</div>

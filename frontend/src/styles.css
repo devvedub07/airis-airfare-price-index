@@ -1,0 +1,453 @@
+/* ==========================================================================
+   airis Design Tokens
+   ----------------------------------------------------------------------
+   Direction: an official statistical bulletin rendered as a live terminal —
+   closer to an RBI/MoSPI data release than a travel-booking product. Paper
+   light content, a dark ink rail for navigation, one marigold accent
+   reserved for what needs attention (surges, the live pulse). Numbers get a
+   serif display treatment; everything operational (nav, labels, tables) is
+   a plain grotesk; route/source codes get a mono treatment as a small
+   recurring "data label" motif.
+   ========================================================================== */
+
+:root {
+  /* Color */
+  --ink-900: #12181f;      /* rail background, primary text */
+  --ink-700: #2b3540;
+  --ink-500: #5b6673;      /* secondary text */
+  --ink-300: #a7b0ba;      /* tertiary / disabled */
+  --paper-0: #fafaf8;      /* app background */
+  --paper-50: #f2f1ed;     /* panel background */
+  --paper-line: #dcdad3;   /* hairline borders */
+  --marigold: #d98a2b;     /* single accent — alerts, live pulse */
+  --marigold-dim: #f2e2c5;
+  --slate: #3b5b73;        /* secondary series (seasonally adjusted, forecast) */
+  --slate-dim: #dbe6ec;
+  --positive: #3f7a5d;
+  --negative: #b5493a;
+
+  /* Type */
+  --font-display: "IBM Plex Serif", Georgia, serif;
+  --font-body: "IBM Plex Sans", -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --rail-w: 232px;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--paper-0);
+  color: var(--ink-900);
+  font-family: var(--font-body);
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection { background: var(--marigold-dim); }
+
+a { color: inherit; }
+
+button {
+  font-family: inherit;
+}
+
+/* ---------- App shell ---------------------------------------------- */
+
+.shell {
+  display: grid;
+  grid-template-columns: var(--rail-w) 1fr;
+  min-height: 100vh;
+}
+
+.rail {
+  background: var(--ink-900);
+  color: var(--paper-0);
+  padding: 28px 20px;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.rail-brand {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+  margin-bottom: 2px;
+}
+
+.rail-subbrand {
+  font-size: 11.5px;
+  color: var(--ink-300);
+  line-height: 1.5;
+  margin-bottom: 32px;
+  max-width: 22ch;
+}
+
+.rail-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rail-link {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 4px;
+  text-decoration: none;
+  color: var(--ink-300);
+  font-size: 14px;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.rail-link .idx {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-500);
+  width: 1.4em;
+}
+
+.rail-link:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--paper-0);
+}
+
+.rail-link.active {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--paper-0);
+  font-weight: 500;
+}
+
+.rail-link.active .idx { color: var(--marigold); }
+
+.rail-foot {
+  margin-top: auto;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 11px;
+  color: var(--ink-500);
+  line-height: 1.7;
+}
+
+.pulse-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--marigold);
+  margin-right: 6px;
+  box-shadow: 0 0 0 0 rgba(217, 138, 43, 0.5);
+  animation: pulse 2.2s ease-out infinite;
+}
+
+@keyframes pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(217, 138, 43, 0.45); }
+  70%  { box-shadow: 0 0 0 7px rgba(217, 138, 43, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(217, 138, 43, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-dot { animation: none; }
+}
+
+/* ---------- Content --------------------------------------------------- */
+
+.content {
+  padding: 36px 44px 60px;
+  max-width: 1180px;
+}
+
+.page-head {
+  margin-bottom: 28px;
+}
+
+.page-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-500);
+  margin-bottom: 6px;
+}
+
+.page-title {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 600;
+  margin: 0 0 8px;
+  letter-spacing: -0.01em;
+}
+
+.page-dek {
+  color: var(--ink-500);
+  font-size: 14.5px;
+  max-width: 62ch;
+  line-height: 1.55;
+  margin: 0;
+}
+
+/* ---------- Panels ------------------------------------------------- */
+
+.panel {
+  background: #fff;
+  border: 1px solid var(--paper-line);
+  border-radius: 6px;
+  padding: 22px 24px;
+}
+
+.panel + .panel { margin-top: 20px; }
+
+.panel-title {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: none;
+  color: var(--ink-700);
+  margin: 0 0 4px;
+}
+
+.panel-note {
+  font-size: 12.5px;
+  color: var(--ink-500);
+  margin: 0 0 16px;
+  line-height: 1.5;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+/* ---------- Hero stat ------------------------------------------------ */
+
+.hero-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 28px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.hero-number {
+  font-family: var(--font-display);
+  font-size: 68px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.hero-label {
+  font-size: 12.5px;
+  color: var(--ink-500);
+  margin-top: 6px;
+}
+
+.chip-row {
+  display: flex;
+  gap: 10px;
+  padding-bottom: 10px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  padding: 5px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--paper-line);
+  background: var(--paper-50);
+  color: var(--ink-700);
+}
+
+.chip.up { color: var(--negative); border-color: #e6cec9; background: #faf1ef; }
+.chip.down { color: var(--positive); border-color: #cfe1d6; background: #f0f6f2; }
+
+/* ---------- Route code motif ------------------------------------------ */
+
+.route-code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-500);
+  background: var(--paper-50);
+  border: 1px solid var(--paper-line);
+  border-radius: 3px;
+  padding: 1px 6px;
+  letter-spacing: 0.01em;
+}
+
+/* ---------- Tables ------------------------------------------------- */
+
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+table.data th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--ink-500);
+  font-size: 11.5px;
+  padding: 0 10px 10px 0;
+  border-bottom: 1px solid var(--paper-line);
+}
+
+table.data td {
+  padding: 10px 10px 10px 0;
+  border-bottom: 1px solid var(--paper-50);
+  vertical-align: middle;
+}
+
+table.data tr:last-child td { border-bottom: none; }
+
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+
+/* ---------- Route bars (weight visualisation) -------------------------- */
+
+.weight-bar-track {
+  height: 5px;
+  background: var(--paper-50);
+  border-radius: 3px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.weight-bar-fill {
+  height: 100%;
+  background: var(--slate);
+  border-radius: 3px;
+}
+
+/* ---------- Alerts ------------------------------------------------- */
+
+.alert-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--paper-50);
+}
+
+.alert-row:last-child { border-bottom: none; }
+
+.alert-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.alert-badge.spike { background: var(--marigold-dim); color: #8a5a15; }
+.alert-badge.drop  { background: var(--slate-dim); color: #234153; }
+
+/* ---------- Quality bars ------------------------------------------- */
+
+.quality-meter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.quality-meter .track {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--paper-50);
+  overflow: hidden;
+}
+
+.quality-meter .fill {
+  height: 100%;
+  background: var(--positive);
+}
+
+/* ---------- Loading / empty ------------------------------------------ */
+
+.state-msg {
+  padding: 40px 0;
+  color: var(--ink-500);
+  font-size: 13.5px;
+}
+
+/* ---------- Methodology page ------------------------------------------- */
+
+.method-step {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 14px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--paper-50);
+}
+
+.method-step:last-child { border-bottom: none; }
+
+.method-step .tier {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-300);
+  padding-top: 2px;
+}
+
+.method-step h4 {
+  margin: 0 0 6px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.method-step p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ink-500);
+  line-height: 1.6;
+  max-width: 68ch;
+}
+
+.formula {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  background: var(--paper-50);
+  border: 1px solid var(--paper-line);
+  border-radius: 4px;
+  padding: 10px 14px;
+  margin: 10px 0 0;
+  color: var(--ink-700);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+/* ---------- Responsive ------------------------------------------------ */
+
+@media (max-width: 920px) {
+  .shell { grid-template-columns: 1fr; }
+  .rail { position: relative; height: auto; }
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .content { padding: 24px; }
+  .hero-number { font-size: 48px; }
+}
+
+/* ---------- Focus visibility -------------------------------------- */
+
+a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--marigold);
+  outline-offset: 2px;
+}

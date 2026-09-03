@@ -1,0 +1,11 @@
+fastapi>=0.110
+uvicorn>=0.29
+sqlalchemy>=2.0
+httpx>=0.27
+beautifulsoup4>=4.12
+lxml>=5.0
+pandas>=2.2
+numpy>=1.26
+
+# optional — only needed for backend/scrapers/live.py's JS-rendered adapters
+# playwright>=1.44
