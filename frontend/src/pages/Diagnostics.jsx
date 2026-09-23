@@ -107,7 +107,7 @@ export default function Diagnostics() {
           <BarChart data={curve} margin={{ top: 10, right: 10, left: -14, bottom: 0 }}>
             <CartesianGrid stroke="var(--paper-line)" vertical={false} />
             <XAxis dataKey="window" tick={{ fontSize: 11, fill: "var(--ink-500)" }} axisLine={{ stroke: "var(--paper-line)" }} tickLine={false} />
-            <YAxis domain={[0, "auto"]} tick={{ fontSize: 11, fill: "var(--ink-500)" }} axisLine={false} tickLine={false} width={40} />
+            <YAxis domain={[0, 2.5]} ticks={[0, 0.5, 1, 1.5, 2, 2.5]} tickFormatter={(v) => `${v}×`} tick={{ fontSize: 11, fill: "var(--ink-500)" }} axisLine={false} tickLine={false} width={44} />
             <Tooltip formatter={(v) => [`${v.toFixed(3)}×`, "premium"]} />
             <ReferenceLine y={1} stroke="var(--ink-300)" strokeDasharray="3 3" />
             <Bar dataKey="premium" isAnimationActive={false}>
@@ -141,7 +141,8 @@ export default function Diagnostics() {
         <div className="panel-title">Route × booking-window heatmap</div>
         <p className="panel-note">
           Premium of each window over T+30, by sector. Warm = dearer than T+30, cool = cheaper.
-          Long, leisure-heavy routes usually show the steepest last-minute premium.
+          The simulator applies one booking curve to every route, so the rows look alike here;
+          real observations are what will differentiate sectors.
         </p>
         <div className="heatmap">
           <div className="heatmap-row header">
@@ -177,7 +178,7 @@ export default function Diagnostics() {
               <span className="heatmap-lab"><code>{r}</code></span>
               {heat.dates.map((d) => {
                 const v = heat.map[`${d}|${r}`];
-                const t = v == null ? 0.15 : Math.min(1, Math.max(0, (v - 90) / 40));
+                const t = v == null ? 0.15 : Math.min(1, Math.max(0, (v - 80) / 50));
                 return (
                   <span key={d} className="heatmap-cell" title={`${r} ${d}: ${v?.toFixed?.(1)}`}
                         style={{ background: `rgba(217, 138, 43, ${0.15 + t * 0.75})` }} />

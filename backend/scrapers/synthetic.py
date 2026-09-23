@@ -46,7 +46,7 @@ AIRLINES = ["IndiGo", "Air India", "Akasa Air", "SpiceJet", "Air India Express"]
 EVENTS = [
     # (start_offset_days, duration_days, multiplier, label)
     (150, 45, 1.11, "ATF price spike"),
-    (255, 30, 1.16, "Festive-season demand peak (Diwali)"),
+    (255, 30, 1.16, "Scripted festive-style demand peak"),
     (330, 25, 1.09, "Capacity withdrawal by a carrier"),
 ]
 

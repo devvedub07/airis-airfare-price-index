@@ -243,7 +243,7 @@ fare = base_route_fare × lead_time_surcharge × long_run_trend (~6%/yr) × annu
 
 plus, for simulated quotes only, fare components (base, taxes, UDF, and an OTA convenience fee that airlines selling direct do not charge). Real sources are never given components they did not publish.
 
-**What it is for.** Because the generating model is explicit, the noise-free truth can be computed with the *same* index arithmetic and the engine graded against it (`backend/validation/recovery.py`). On the bundled run the index recovers that truth with RMSE ≈ 0.55 points (base 100) and correlation > 0.998; when the highest-priced source is removed for half the series, the matched design's mean error is ≈ −0.1 points against ≈ −0.75 for the pooled design. The seed is deterministic across processes (it once depended on Python's randomised `hash()`).
+**What it is for.** Because the generating model is explicit, the noise-free truth can be computed with the *same* index arithmetic and the engine graded against it (`backend/validation/recovery.py`). On the bundled run the index recovers that truth with RMSE ≈ 0.55 points (base 100) and correlation > 0.998; when the highest-priced source is removed for half the series, the matched design's mean error is ≈ −0.05 points against ≈ −0.71 for the pooled design. The seed is deterministic across processes (it once depended on Python's randomised `hash()`).
 
 **What it is not.** Evidence the index tracks real fares. The simulator and the estimator share assumptions; only real observations can answer that, which is why the two questions are separate on the Validation page.
 

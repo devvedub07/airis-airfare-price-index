@@ -11,7 +11,7 @@ import Diagnostics from "./pages/Diagnostics.jsx";
 
 const NAV = [
   { to: "/", idx: "01", label: "Overview", end: true },
-  { to: "/diagnostics", idx: "02", label: "Elasticity" },
+  { to: "/diagnostics", idx: "02", label: "Lead time" },
   { to: "/sources", idx: "03", label: "Sources" },
   { to: "/validation", idx: "04", label: "Validation" },
   { to: "/routes", idx: "05", label: "Route basket" },
@@ -45,7 +45,7 @@ export default function App() {
         </nav>
         <div className="rail-foot">
           <span className="pulse-dot" />
-          Jury path: Overview → Elasticity → Sources → Validation
+          Jury path: Overview → Lead time → Sources → Validation
           <br />
           SIH 2026 · MoSPI DIID
         </div>

@@ -18,7 +18,7 @@ from typing import Optional
 import pandas as pd
 from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import text
 
 from .cleaning import quality_report
@@ -265,6 +265,10 @@ def national_index(
         } for r in rows])
         df["ci_low"] = df["index_value"] - 1.96 * df["std_error"]
         df["ci_high"] = df["index_value"] + 1.96 * df["std_error"]
+        # Departure-weekday premiums (Fri/Sun) put a weekly cycle on the daily
+        # line; a trailing 7-day mean is the readable headline, as in other
+        # daily web-price indexes. The daily series is still published.
+        df["index_7d"] = df["index_value"].rolling(7, min_periods=7).mean()
         series = pd.Series(df["index_value"].values, index=pd.to_datetime(df["date"]))
         forecast = holt_forecast(series, horizon=30)
         last_date = pd.to_datetime(df["date"].iloc[-1])
@@ -328,6 +332,51 @@ def national_index(
                 columns={"date": "collection_date"})),
             "contributions": contributions[:8],
         })
+    finally:
+        session.close()
+
+
+@router.get("/index/national/export")
+def national_export(
+    data_mode: str = Query("CONTROLLED"),
+    basis: str = Query("fare"),
+    format: str = Query("csv", pattern="^(csv|json)$"),
+):
+    """The national daily series as a download, for an NSO analyst's own tools.
+
+    Columns: date, index_value, std_error, ci_low, ci_high, mom_pct, yoy_pct,
+    coverage_pct, n_quotes. The file name carries data_mode and basis so a
+    simulated series can never be mistaken for a real one once saved.
+    """
+    key = _key_for(basis)
+    session = SessionLocal()
+    try:
+        rows = (session.query(IndexValue)
+                .filter(IndexValue.level == "NATIONAL", IndexValue.data_mode == data_mode,
+                        IndexValue.key == key)
+                .order_by(IndexValue.period).all())
+        if not rows:
+            raise HTTPException(404, f"Index not computed for data_mode={data_mode}, basis={basis}")
+        df = pd.DataFrame([{
+            "date": r.period.isoformat(), "index_value": r.index_value,
+            "std_error": r.std_error, "mom_pct": r.mom_pct, "yoy_pct": r.yoy_pct,
+            "coverage_pct": r.coverage_pct, "n_quotes": r.n_quotes,
+        } for r in rows])
+        df["ci_low"] = df["index_value"] - 1.96 * df["std_error"]
+        df["ci_high"] = df["index_value"] + 1.96 * df["std_error"]
+        df["index_7d"] = df["index_value"].rolling(7, min_periods=7).mean()
+        cols = ["date", "index_value", "index_7d", "std_error", "ci_low", "ci_high",
+                "mom_pct", "yoy_pct", "coverage_pct", "n_quotes"]
+        df = df[cols].round(4)
+        name = f"airis_national_{data_mode.lower()}_{basis}"
+        if format == "json":
+            body = JSONResponse(_sanitize({
+                "data_mode": data_mode, "basis": basis, "method": INDEX_METHOD,
+                "base_period": "first 30 days = 100", "series": _records(df)}))
+            body.headers["Content-Disposition"] = f'attachment; filename="{name}.json"'
+            return body
+        return Response(df.to_csv(index=False), media_type="text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
     finally:
         session.close()
 

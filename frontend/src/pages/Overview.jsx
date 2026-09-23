@@ -38,6 +38,7 @@ export default function Overview() {
   const merged = data.series.map((s) => ({
     date: s.date,
     index_value: s.index_value,
+    index_7d: s.index_7d,
     index_sa: s.index_sa,
     band: s.ci_low != null && s.ci_high != null ? [s.ci_low, s.ci_high] : null,
     forecast: null,
@@ -89,6 +90,14 @@ export default function Overview() {
           <button type="button" className="text-btn" disabled={basis === "base_fare"}
                   onClick={() => setBasis("base_fare")}>Base fare (ex taxes, UDF, convenience fee)</button>
         </div>
+        <div className="chip-row" style={{ marginBottom: 8 }}>
+          <a className="text-btn" href={`/api/index/national/export?format=csv&basis=${basis}`}>
+            Download CSV
+          </a>
+          <a className="text-btn" href={`/api/index/national/export?format=json&basis=${basis}`}>
+            Download JSON
+          </a>
+        </div>
         <ResponsiveContainer width="100%" height={340}>
           <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: -14, bottom: 0 }}>
             <CartesianGrid stroke="var(--paper-line)" vertical={false} />
@@ -120,7 +129,11 @@ export default function Overview() {
             />
             <Line
               type="monotone" dataKey="index_value" name="Daily index"
-              stroke="var(--ink-900)" strokeWidth={1.6} dot={false} isAnimationActive={false}
+              stroke="var(--ink-300)" strokeWidth={1} dot={false} isAnimationActive={false}
+            />
+            <Line
+              type="monotone" dataKey="index_7d" name="7-day average"
+              stroke="var(--ink-900)" strokeWidth={2.2} dot={false} isAnimationActive={false}
             />
             {saAvailable && (
               <Line
@@ -140,7 +153,7 @@ export default function Overview() {
           </p>
         )}
         <p className="panel-note" style={{ marginTop: 4 }}>
-          Method: <code>{data.method}</code> · basis: <code>{data.basis}</code>. The shaded band is
+          The daily line carries a weekly cycle from departure-weekday premiums; the 7-day average is the readable headline. Method: <code>{data.method}</code> · basis: <code>{data.basis}</code>. The shaded band is
           an approximate sampling error (within-cell dispersion and base-period noise); it does
           not cover weight or coverage uncertainty.
         </p>

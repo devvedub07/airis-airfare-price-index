@@ -166,7 +166,7 @@ high-priced source stops responding, the pooled cell mean falls even though no
 price moved. The matched design compares each source with itself, so that
 composition change cancels. This is measured, not asserted: §7 removes the
 highest-priced source for half the series with true prices unchanged, and the
-matched design's mean error is about a seventh of the pooled design's. With
+matched design's mean error is about a thirteenth of the pooled design's. With
 stable coverage the two are equally accurate.
 
 A source that has fewer than 5 base-period days for an item has no reliable
@@ -417,7 +417,7 @@ error. `backend/validation/recovery.py` reports bias, MAE, RMSE, worst day,
 correlation, the calibration of the standard error, and a **source-outage stress
 test**. On the bundled 395-day run the matched design has RMSE about 0.55 index
 points and correlation above 0.998; in the stress test its mean error after the
-outage is about $-0.1$ points against about $-0.75$ for the pooled design.
+outage is about $-0.05$ points against about $-0.71$ for the pooled design.
 
 This grades the estimator. It says **nothing** about how well the index tracks
 real fares, because the simulator and the estimator share assumptions.
