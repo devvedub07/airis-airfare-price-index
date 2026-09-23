@@ -1,14 +1,28 @@
 name: Daily polite collect
 
-# One scheduled cell. Failures are expected (WAF/ToS) and must fail loudly in logs.
+# Samples today's rotating cells from each enabled source, appends every
+# observation to data/live/observations.csv and commits it. The database is
+# rebuilt from that log, so a stateless runner still accumulates a real series.
+#
+# Failures are expected (WAF / terms) and are reported, not hidden:
+#   exit 0  quotes collected, or every source walled by policy
+#   exit 3  no quotes and a technical failure (parse / network / JS)
 on:
   schedule:
     - cron: "0 2 * * *"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
+concurrency:
+  group: airis-collect
+  cancel-in-progress: false
+
 jobs:
   collect:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -16,7 +30,28 @@ jobs:
           python-version: "3.11"
           cache: pip
       - name: Install
-        run: pip install -r requirements.txt
-      - name: One polite Akasa/tariff cell
-        run: python -m backend.jobs.daily
+        run: |
+          pip install -r requirements.txt playwright
+          python -m playwright install --with-deps chromium
+      - name: Collect today's cells
+        id: collect
+        run: python -m backend.jobs.daily --budget 6
         continue-on-error: true
+        env:
+          AIRIS_CONTACT_URL: ${{ github.server_url }}/${{ github.repository }}
+      - name: Commit the observation log
+        run: |
+          git config user.name "airis-collector"
+          git config user.email "airis-collector@users.noreply.github.com"
+          git add data/live/observations.csv
+          if git diff --cached --quiet; then
+            echo "No new observations."
+          else
+            git commit -m "data: observations $(date -u +%F)"
+            git pull --rebase --autostash
+            git push
+          fi
+      - name: Surface a technical failure
+        if: steps.collect.outcome == 'failure'
+        run: |
+          echo "::warning::Collection reported a technical failure (exit code 3 or a crash). See the step log."

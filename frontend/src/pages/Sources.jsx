@@ -21,7 +21,8 @@ export default function Sources() {
       const next = await api.sources();
       setData(next);
     } catch (e) {
-      setLive({ health: "SOURCE_ERROR", detail: e.message, quotes: 0 });
+      const why = e.response?.data?.detail || e.message;
+      setLive({ health: "NOT_RUN", detail: why, quotes: 0 });
     } finally {
       setBusy(false);
     }
@@ -49,7 +50,9 @@ export default function Sources() {
             Last live attempt: <code>{live.health}</code> — {live.detail} ({live.quotes} quotes
             {live.data_mode ? `, ${live.data_mode}` : ""}
             {live.fares?.length ? `, ₹${live.fares.join(" / ₹")}` : ""}).
-            Detected, not bypassed.
+            {live.date_verified_quotes === 0 && live.quotes > 0
+              ? " None of these quotes had a confirmed departure date, so none are indexed."
+              : ""}
             {live.health === "JS_REQUIRED"
               ? " Install Playwright so the JS fare page can be rendered."
               : ""}
@@ -78,7 +81,7 @@ export default function Sources() {
         <div className="panel-title">Registry</div>
         <table className="data">
           <thead>
-            <tr><th>Source</th><th>Kind</th><th>Health</th><th>Policy</th><th>Why</th></tr>
+            <tr><th>Source</th><th>Kind</th><th>Health</th><th>Basis</th><th>Policy</th><th>Why</th></tr>
           </thead>
           <tbody>
             {data.sources.map((s) => (
@@ -86,6 +89,7 @@ export default function Sources() {
                 <td><code>{s.code}</code> {s.name}</td>
                 <td>{s.kind}</td>
                 <td><span className={`health ${s.health}`}>{s.health}</span></td>
+                <td title="configured = a policy decision; observed = seen by a collector">{s.health_basis}</td>
                 <td>{s.policy_status}</td>
                 <td className="wrap">{s.policy_note}</td>
               </tr>

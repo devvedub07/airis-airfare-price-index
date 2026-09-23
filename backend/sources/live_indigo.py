@@ -10,7 +10,8 @@ from urllib.parse import urlparse
 
 from ..config import MAX_VALID_FARE, MIN_VALID_FARE, ROUTES, STAT_USER_AGENT
 from ..scrapers.base import FareSource, RateLimiter
-from ..scrapers.live import parse_money
+from .money import parse_money
+from .verify import date_in_text
 from .classifier import classify_response
 from .fare_parts import extract_split_rows
 from .browser import host_of, persist_and_close, open_page
@@ -21,6 +22,11 @@ _RUPEE = re.compile(r"(?:₹|INR|Rs\.?)\s*[\d,]+", re.I)
 _FARE_KEY = re.compile(
     r"(fare|amount|price|total|inr|adult|charge|tariff)", re.I
 )
+# A key that names a component or a reduction is not a fare, however much its
+# value looks like one (taxes alone are routinely above the plausibility floor).
+_NOT_FARE_KEY = re.compile(
+    r"(tax|fee|charge|surcharge|discount|cashback|udf|gst|convenience|base|"
+    r"count|infant|child|seat)", re.I)
 _COOKIE_BTN = re.compile(
     r"Accept Essential|Accept All|Accept|Agree|Close|Got it", re.I
 )
@@ -42,6 +48,8 @@ def amounts_from_payload(obj: Any, found: List[float] | None = None) -> List[flo
         found = []
     if isinstance(obj, dict):
         for key, value in obj.items():
+            if _NOT_FARE_KEY.search(str(key)) and not isinstance(value, (dict, list)):
+                continue
             if isinstance(value, (int, float)) and _FARE_KEY.search(str(key)):
                 fare = float(value)
                 if MIN_VALID_FARE <= fare <= MAX_VALID_FARE:
@@ -362,7 +370,7 @@ class PolicyAwareLiveSource(FareSource):
             return blocked
 
         self.limiter.wait()
-        url, _body, fares, cls = self._collect_widget(
+        url, body, fares, cls = self._collect_widget(
             origin, destination, departure_date
         )
         if urlparse(url).netloc and urlparse(url).netloc != urlparse(self.base_url).netloc:
@@ -375,6 +383,9 @@ class PolicyAwareLiveSource(FareSource):
             booking_window, days_ahead, url, cls.get("engine", "playwright"),
             parts=cls.get("parts") or {},
         )
+        verified = date_in_text(body, url, departure_date)
+        for q in quotes:
+            q.meta["date_verified"] = verified
         detail = cls.get("detail") or ""
         if quotes:
             split_n = sum(

@@ -125,14 +125,15 @@ def main():
          "5 advance-purchase windows (T+1, T+7, T+15, T+30, T+45)."),
         ("2. ", "Cleaning pipeline: plausibility bands, MAD outlier flags, "
          "sold-out ≠ ₹0; rejected quotes kept with a reason."),
-        ("3. ", "Tier-1 Jevons: geometric mean inside each (date × route × window) cell "
-         "so like is only compared with like."),
+        ("3. ", "Tier-1 Jevons: each (route × window × source) item is divided by its own "
+         "base price, so a portal appearing or vanishing cannot move the index."),
         ("4. ", "Tier-2 Laspeyres: routes combined with DGCA passenger-share weights; "
          "missing cells renormalise instead of breaking the index."),
-        ("5. ", "Four labelled data modes — CONTROLLED, REAL_HISTORICAL, OFFICIAL "
-         "(MoSPI/DGCA), REAL_LIVE overlay — never mixed in one series."),
-        ("6. ", "Working dashboard: national index, T+1 vs T+45 elasticity, source health, "
-         "30-day backtest vs MoSPI, quality report + REST API."),
+        ("5. ", "Four labelled data modes — CONTROLLED (simulator, validates the engine), "
+         "REAL_HISTORICAL (only via a provenance-checked import), OFFICIAL (MoSPI/DGCA), "
+         "REAL_LIVE — never mixed in one series."),
+        ("6. ", "Working dashboard: national index with 95% sampling band, lead-time premium "
+         "curve, source health, engine-recovery validation, quality report + REST API."),
         ("Innovativeness", ""),
         ("Bias-Immune, Transparent Pricing: ",
          "Index built on price relatives, not raw levels, so portal fees never "
@@ -166,8 +167,8 @@ def main():
         "Workflow: Sources → policy-aware adapters → clean/flag → index engine "
         "(Jevons → Laspeyres) → SQLite → FastAPI → dashboard.",
         ("Prototype demo (2 min): ",
-         "Overview (daily APX) → T+1 vs T+45 surface → Sources (Akasa public fare sheet) "
-         "→ Validation (30-day REAL_HISTORICAL vs MoSPI monthly)."),
+         "Overview (daily index + band) → Lead-time premium curve → Sources (configured vs observed) "
+         "→ Validation (engine recovers a known truth; real backtest vs MoSPI once real data is loaded)."),
     ], size=13)
 
     s4 = prs.slides[3]
@@ -208,9 +209,9 @@ def main():
         ("Consistent capture of a high-volatility item that monthly field collection smooths away."),
         ("Same-day surge flags for festival / ATF / capacity shocks (rolling z-score)."),
         ("Auditable quality: rejection reasons, coverage, source health — NSO-grade transparency."),
-        ("30-day REAL_HISTORICAL backtest held against MoSPI monthly CPI as a step series."),
-        ("Public fare-sheet overlay (e.g. Akasa published Level-1 min/max) labelled OFFICIAL, not fake live OTAs."),
-        ("Dashboard usable without training — index, elasticity, quality, methodology pages."),
+        ("Engine graded against a known truth; the real-data backtest against MoSPI monthly CPI runs as soon as real observations are loaded with provenance."),
+        ("Published fare-sheet bands (e.g. Akasa Level-1 min/max) kept as reference data, never indexed as transaction prices."),
+        ("Dashboard usable without training — index, lead-time, quality, methodology pages."),
     ], size=13)
 
     s6 = prs.slides[5]

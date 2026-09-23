@@ -92,9 +92,28 @@ Any fare outside $[₹700,\ ₹90{,}000]$ is a parsing error or a wrong product
 
 ### 3.2 De-duplication
 
-The same itinerary is often listed twice by one portal. Rows duplicated on
-$(\text{source}, \text{route}, \text{departure date}, \text{fare})$ are rejected
-as `duplicate`, keeping the first.
+The same itinerary is often listed twice by one portal. A row is a duplicate
+only when its **full itinerary identity** repeats within a collection cell:
+$(\text{source}, \text{route}, \text{collection date}, \text{departure date},
+\text{window}, \text{airline}, \text{flight number}, \text{departure hour},
+\text{fare})$. Two different flights that happen to share a fare bucket are not
+duplicates, and when a quote carries no itinerary identity at all (no flight
+number and no departure hour) it is **never** de-duplicated, because nothing
+distinguishes a repeat listing from a second flight. An earlier key of
+$(\text{source}, \text{route}, \text{departure}, \text{fare})$ rejected real
+observations as duplicates.
+
+### 3.2a Structural rejections
+
+Decided before any statistic is computed, and always recorded, never dropped:
+
+| Reason | Meaning |
+|---|---|
+| `sold_out` | No price. Missing, never zero. |
+| `reference_band` | A published tariff band (`source_type = TARIFF`). A regulatory envelope, not a transaction price. |
+| `window_unverified` | The collector could not confirm the departure date on the page, so the quote cannot be filed under a booking window. |
+| `component_mismatch` | Base + taxes + UDF + convenience does not add up to the total. Rows carrying a total alone are never checked or back-filled. |
+| `window_off_grid` / `route_not_in_basket` | Ingested rows the sampling design cannot use. |
 
 ### 3.3 Outlier rejection
 
@@ -133,10 +152,31 @@ confirm that exactly the flagged rows were excluded.
 
 ## 4. Tier 1 — elementary aggregation
 
+### 4.0 Two designs: matched (default) and pooled (legacy)
+
+The **item** is $(r, b, s)$: route, booking window and *source*. In the default
+**matched** design the cell price below is formed **per source**, each item is
+divided by its own base price (§4.2), and the item relatives are combined by an
+unweighted geometric mean over the sources present that day. In the legacy
+**pooled** design (`AIRIS_INDEX_METHOD=pooled`) all sources are merged into one
+cell first.
+
+Pooled is exactly level-invariant only if the source mix is constant. When a
+high-priced source stops responding, the pooled cell mean falls even though no
+price moved. The matched design compares each source with itself, so that
+composition change cancels. This is measured, not asserted: §7 removes the
+highest-priced source for half the series with true prices unchanged, and the
+matched design's mean error is about a seventh of the pooled design's. With
+stable coverage the two are equally accurate.
+
+A source that has fewer than 5 base-period days for an item has no reliable
+base for it and sits that item out (a chained rebase would admit new entrants;
+see §8).
+
 ### 4.1 The cell price
 
-Within each elementary cell $(t, r, b)$, over all accepted fares from all
-sources:
+Within each elementary cell $(t, r, b)$ (matched: also per source $s$), over all
+accepted fares:
 
 $$
 c_{t,r,b} \;=\; \exp\!\left( \frac{1}{n_{t,r,b}} \sum_{k=1}^{n_{t,r,b}} \ln p_{t,r,b,k} \right)
@@ -185,6 +225,22 @@ $\beta$ appears in both numerator and denominator and cancels exactly.
 The practical consequence: **the index does not move when the source mix
 changes.** A day on which an expensive portal fails to respond does not
 register as deflation. An index built on price levels has no such protection.
+
+### 4.4 Sampling standard error
+
+Each national point carries an approximate standard error. For an item, the
+sampling variance of the log cell price is $s^2_{\ln p}/n$ (cells with one quote
+borrow the median dispersion of those with several). The base price's own
+variance, $\sum_t v_t / D^2$ over the $D$ base days, is added because that error is
+common to every later relative of the item. Variances propagate through the
+same weights: $\operatorname{Var}(\ln I_r) = \sum_b \tilde w_b^2 \operatorname{Var}(\ln R_b)$
+and, by the delta method, $\operatorname{Var}(I) = \sum_r \tilde w_r^2 I_r^2
+\operatorname{Var}(\ln I_r)$.
+
+It **excludes** weight uncertainty and coverage uncertainty, and treats quotes as
+independent. §7 reports how well it is calibrated: in simulation the nominal 95%
+band covers the truth on about 90% of days, so read it as a lower bound on the
+true uncertainty.
 
 ---
 
@@ -253,8 +309,11 @@ Classical multiplicative decomposition, $I_t = T_t \times S_t \times \varepsilon
    over a full year.
 3. **Adjusted series** $I^{SA}_t = I_t / S_{m(t)}$.
 
-Applied only when the series exceeds 60 observations; below that the raw series
-is returned unchanged rather than adjusted on evidence that does not exist.
+Applied only when the series spans **at least two full years** (730 days).
+With one year each calendar month is observed once, so its "seasonal factor" is
+just that month's own deviation from trend, and dividing by it erases genuine
+movement. Below two years the seasonally adjusted series is **withheld** (null in
+the API, with the reason) rather than published on evidence that does not exist.
 
 **Limitation.** With a longer series MoSPI would use X-13ARIMA-SEATS, which
 handles trading-day effects, moving holidays (Diwali moves ~20 days year to
@@ -338,36 +397,63 @@ in out-of-sample error from a black box. Published as indicative only.
 
 ## 7. Validation
 
-The synthetic generator in `backend/scrapers/synthetic.py` is an **explicit
-structural model**:
+Two different questions, kept apart in the API and the dashboard.
+
+### 7.1 Does the engine recover a known truth? (simulated data)
+
+The generator in `backend/scrapers/synthetic.py` is an explicit structural model:
 
 $$
 p = P_r \cdot \lambda_b \cdot e^{0.06t/365} \cdot \Sigma(d) \cdot D(d) \cdot \beta_s \cdot \Phi \cdot e^{\eta} \cdot E(t)
 $$
 
-with terms for the route base fare, booking-curve surcharge, a 6% annualised
-trend, annual seasonality, day-of-week departure premium, portal bias,
-promotional shocks, lognormal inventory noise, and three scripted events (an
-ATF price spike, a Diwali demand peak, a capacity withdrawal).
+(route base fare, booking-curve surcharge, 6% annual trend, seasonality,
+day-of-week premium, portal bias, promo shocks, lognormal noise, three scripted
+events). The **truth** is the same index arithmetic (same base period, weights
+and aggregation) run on the noise-free structural surface: no source bias, promos,
+noise, missing sources or outlier cleaning. The **recovered** index is what the
+pipeline produces from the noisy, incomplete quotes. The gap is the estimator's
+error. `backend/validation/recovery.py` reports bias, MAE, RMSE, worst day,
+correlation, the calibration of the standard error, and a **source-outage stress
+test**. On the bundled 395-day run the matched design has RMSE about 0.55 index
+points and correlation above 0.998; in the stress test its mean error after the
+outage is about $-0.1$ points against about $-0.75$ for the pooled design.
 
-Because the generating process is known in closed form, the index engine can be
-tested against ground truth: does the computed index recover the 6% drift, the
-seasonal shape, and the three shocks from noisy, incompletely observed quotes?
-That test is available for synthetic data and **structurally unavailable for
-live data**, where no ground truth exists. This is the second and less obvious
-reason the simulator is part of the design rather than a stand-in for it.
+This grades the estimator. It says **nothing** about how well the index tracks
+real fares, because the simulator and the estimator share assumptions.
 
-The generator also injects realistic failure — 90% source success per cell and
-1.5% of scrapes failing outright — so the renormalisation path of §5.3 is
-exercised rather than assumed.
+### 7.2 Does the index track real fares? (real data only)
+
+That can only be answered on real observations, and none ship with the repo. The
+earlier "REAL_HISTORICAL" panel was generated by a random-number generator and
+has been removed. Real panels enter only through `python -m backend.ingest`, which
+refuses a file unless a provenance record names its source, licence, collector,
+method and period and states `"synthetic": false`. Once a real panel or the live
+observation log has at least 10 collection days, the dashboard compares its
+monthly means with the MoSPI series (MAE, RMSE, correlation of month-on-month
+changes, direction agreement). MAPE is deliberately not reported: month-on-month
+changes sit near zero, so a percentage error explodes without meaning.
+
+The bundled MoSPI series is the Rural All-India sample; a Combined series should
+be substituted for headline comparisons.
+
+### 7.3 Lead-time price surface
+
+The booking-curve diagnostic is the fare-level premium of each window over T+30,
+matched by (route, source) so portal level cancels, with route-weighted geometric
+aggregation and an OLS elasticity of $\ln(\text{premium})$ on $\ln(\text{days ahead})$. It
+replaces an earlier ratio of two window indices, which compared two series each
+rebased to 100 and so sat near 1 whatever the real gap. Departure dates differ by
+window, so day-of-week and season are averaged over the look-back, not removed.
 
 ---
 
 ## 8. Known limitations
 
-1. **Weights are illustrative.** Both route and booking-window weights need
-   replacing with official DGCA and booking-behaviour data before any published
-   use.
+1. **Booking-window weights are illustrative.** Route weights come from the
+   PSD basket file if present, else mean DGCA passenger shares (passengers, not
+   expenditure). Booking-window weights need replacing with real
+   booking-behaviour data before any published use.
 2. **Fixed base, not chained.** The index is fixed-base Laspeyres against the
    first 30 days. A production index would chain annually with updated weights
    to avoid substitution bias accumulating.
@@ -378,7 +464,14 @@ exercised rather than assumed.
 5. **Seasonal adjustment is classical**, not X-13ARIMA-SEATS — see §6.1.
 6. **Moving holidays are not modelled.** Diwali shifts by roughly twenty days
    year to year; a calendar-month seasonal factor smears that shift.
-7. **Demo data is synthetic**, for the reasons set out in §7 and in the README.
+7. **The headline series is simulated.** It validates the engine (§7.1), not
+   real fares (§7.2), until real observations are loaded.
+8. **Live quotes need a confirmed departure date.** The collectors detect but do
+   not yet select the date in the booking widget, so live quotes are stored and
+   flagged `window_unverified` until the date is confirmed on the page.
+9. **No chained rebase.** A source that first appears after the base period has no
+   base price and is not matched until the index is rebased.
+10. **Standard errors are approximate** (§4.4).
 
 ---
 

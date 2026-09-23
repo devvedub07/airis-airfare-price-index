@@ -6,24 +6,37 @@ traffic importer when a reference file is present. Booking-window consumer
 weights remain illustrative until a documented booking-behaviour source exists.
 """
 
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
-REFERENCE_DIR = DATA_DIR / "reference"
+REFERENCE_DIR = DATA_DIR / "reference"          # versioned, read-only inputs
 DATA_DIR.mkdir(exist_ok=True)
 REFERENCE_DIR.mkdir(parents=True, exist_ok=True)
 ROBOTS_SNAPSHOT_DIR = REFERENCE_DIR / "robots"
 ROBOTS_SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
-DB_PATH = DATA_DIR / "airis.db"
+# Mutable state (database, live log, real panels, sessions). Overridable so
+# tests and CI never touch a developer's real database.
+STATE_DIR = Path(os.environ.get("AIRIS_STATE_DIR", DATA_DIR))
+STATE_DIR.mkdir(parents=True, exist_ok=True)
+DB_PATH = STATE_DIR / "airis.db"
 DB_URL = f"sqlite:///{DB_PATH}"
 
 # Statistical-collection identity — not a browser spoof.
+CONTACT_URL = os.environ.get(
+    "AIRIS_CONTACT_URL",
+    "https://github.com/devvedub07/airis-airfare-price-index",
+)
 STAT_USER_AGENT = (
-    "AIRIS-APX/1.0 (SIH26056 statistical collection for MoSPI; "
-    "https://github.com/bootean/airis-airfare-price-index)"
+    f"AIRIS-APX/1.0 (SIH26056 statistical collection for MoSPI; {CONTACT_URL})"
 )
 
+# CONTROLLED       - the structural simulator. Engine validation only.
+# REAL_HISTORICAL  - a real dated panel loaded with `python -m backend.ingest`
+#                    together with a provenance file. Empty until one is loaded.
+# REAL_LIVE        - quotes the collectors observed on public pages.
+# OFFICIAL         - MoSPI / DGCA aggregates. Never flight-level quotes.
 DATA_MODES = (
     "REAL_LIVE",
     "REAL_HISTORICAL",
@@ -101,6 +114,26 @@ SEED = 26056
 MOSPI_CSV = REFERENCE_DIR / "mospi_airfare_cpi.csv"
 DGCA_TRAFFIC_CSV = REFERENCE_DIR / "dgca_city_pair_passengers.csv"
 DGCA_FARE_STATEMENTS_CSV = REFERENCE_DIR / "dgca_tmu_fare_statements.csv"
-HISTORICAL_FARES_CSV = REFERENCE_DIR / "historical_daily_fares.csv"
-SESSION_DIR = DATA_DIR / "sessions"
+PSD_BASKET_CSV = REFERENCE_DIR / "psd_basket.csv"          # PSD-issued routes + weights
+LIVE_OBSERVATIONS_CSV = STATE_DIR / "live" / "observations.csv"  # append-only audit log
+(STATE_DIR / "live").mkdir(parents=True, exist_ok=True)
+PANEL_DIR = STATE_DIR / "panels"                       # real panels + provenance
+VALIDATION_DIR = STATE_DIR / "validation"
+SESSION_DIR = STATE_DIR / "sessions"
 SESSION_DIR.mkdir(parents=True, exist_ok=True)
+
+# ---- fare-component simulation (CONTROLLED only; real sources are never given
+# invented components) -------------------------------------------------------
+GST_ON_AIRFARE = 0.05          # economy air travel, indicative
+OTA_CONVENIENCE_FEE = (199.0, 399.0)   # per-ticket range, indicative
+COMPONENT_TOLERANCE = 1.5      # INR slack when checking base+taxes+udf+conv == total
+
+# ---- index method -----------------------------------------------------------
+# "matched": relatives are formed per (route, window, source) and only then
+#            combined, so a source appearing or vanishing cannot move the index.
+# "pooled":  legacy - all sources geometric-meaned inside one cell first.
+INDEX_METHOD = os.environ.get("AIRIS_INDEX_METHOD", "matched")
+MIN_BASE_OBS = 5               # base-period days an item needs to be matched
+
+# ---- API hardening ----------------------------------------------------------
+API_KEY_ENV = "AIRIS_API_KEY"

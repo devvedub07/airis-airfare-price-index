@@ -8,6 +8,7 @@ pandas>=2.2
 numpy>=1.26
 pytest>=8.0
 pypdf>=5.0
+tzdata>=2024.1      # zoneinfo on Windows (collection days are counted in IST)
 
-# optional — only needed for backend/scrapers/live.py's JS-rendered adapters
+# optional - the live collectors' JS-rendered pages (the daily workflow installs it)
 # playwright>=1.44

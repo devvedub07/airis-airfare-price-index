@@ -3,8 +3,11 @@ import axios from "axios";
 const client = axios.create({ baseURL: "/api" });
 
 export const api = {
-  national: (days = 395, data_mode = "CONTROLLED") =>
-    client.get("/index/national", { params: { days, data_mode } }).then(r => r.data),
+  national: (days = 395, data_mode = "CONTROLLED", basis = "fare") =>
+    client.get("/index/national", { params: { days, data_mode, basis } }).then(r => r.data),
+  basket: () => client.get("/basket").then(r => r.data),
+  leadTime: (data_mode = "CONTROLLED") =>
+    client.get("/lead-time", { params: { data_mode } }).then(r => r.data),
   weekly: (data_mode = "CONTROLLED") =>
     client.get("/index/weekly", { params: { data_mode } }).then(r => r.data),
   monthly: (data_mode = "CONTROLLED") =>

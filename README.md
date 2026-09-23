@@ -30,19 +30,22 @@ An official price index has to survive four problems that a simple mean of scrap
 |---|---|---|
 | **P1** | **An airfare is not a price, it is a price *surface*** over days-to-departure. Averaging a 1-day fare with a 60-day fare measures your sampling calendar, not inflation. | Stratify into elementary cells of `(date × route × booking window)` — only ever compare like with like. |
 | **P2** | **Fare distributions are right-skewed and heavy-tailed.** An arithmetic mean tracks the tail, not the typical consumer. | Use the **geometric mean** as the elementary aggregate. |
-| **P3** | **Portals differ in level** — convenience fees, cashback, exclusive fares. Anything built on price *levels* moves when the source mix changes. | Work in **price relatives**, not levels. A constant portal bias cancels in the ratio. |
+| **P3** | **Portals differ in level** — convenience fees, cashback, exclusive fares. Anything built on price *levels* moves when the source mix changes. | Work in **price relatives of the same item** (route × window × *source*). A portal's level cancels in its own ratio, so a source vanishing cannot move the index. |
 | **P4** | **Coverage is never complete.** Some scrapes fail. The index must not jump because one route went missing on a Tuesday. | **Renormalise weights** over what was actually observed, and publish coverage alongside the index. |
 
 ## How the index is constructed
 
 The same two-tier design the CPI itself uses.
 
-**Tier 1 — elementary aggregation.** Within each `(collection_date × route × booking_window)` cell, take the geometric mean of all accepted fares, then form a **Jevons price relative** against the base period (the first 30 days of collection):
+**Tier 1 — elementary aggregation.** The item is `(route × booking_window × source)`. Each item's geometric-mean fare is divided by *its own* base-period price (the first 30 days), and the item relatives are combined by an unweighted geometric mean (Jevons):
 
 ```
-cell_price(t) = exp( mean( ln fare ) )        within one cell
-relative(t)   = cell_price(t) / cell_price(base)
+item_price(t) = exp( mean( ln fare ) )                within one item
+relative(t)   = item_price(t) / item_price(base)      same item both sides
+cell(t)       = geomean of the item relatives         over sources present
 ```
+
+This *matched* design is the default. The earlier *pooled* design (all sources merged into one cell first) is kept behind `AIRIS_INDEX_METHOD=pooled` for comparison; the Validation page measures the difference.
 
 **Tier 2 — aggregation with weights.** Booking windows combine by a **weighted geometric mean** (consumer booking-behaviour weights); routes then combine by a **weighted arithmetic mean** — a fixed-weight **Laspeyres** form — using passenger-share weights:
 
@@ -55,7 +58,7 @@ Geometric across windows because they are the same product bought at different t
 
 Both tiers divide by `Σ w` rather than by 1.0, so a missing route or window renormalises the basket instead of biasing it.
 
-**Post-processing:** classical multiplicative seasonal adjustment, month-on-month and year-on-year rates on the monthly mean, contribution to headline CPI in percentage points, per-route surge detection, and a Holt linear-trend nowcast.
+**Uncertainty:** every national point carries an approximate sampling standard error (shown as a 95% band). **Post-processing:** month-on-month and year-on-year rates, contribution to headline CPI in percentage points, per-route surge detection, a Holt linear-trend nowcast, and classical seasonal adjustment — which is *withheld* until two full years of history exist, because on one year it would only erase real movement.
 
 Full mathematical writeup: **[docs/methodology.md](docs/methodology.md)**.
 
@@ -68,8 +71,8 @@ Full mathematical writeup: **[docs/methodology.md](docs/methodology.md)**.
 ### 1. Get the code
 
 ```bash
-git clone https://github.com/<your-username>/apix-airfare-price-index.git
-cd apix-airfare-price-index
+git clone https://github.com/devvedub07/airis-airfare-price-index.git
+cd airis-airfare-price-index
 ```
 
 ### 2. Backend — install, seed, serve
@@ -80,8 +83,8 @@ python3 -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\
 
 pip install -r requirements.txt
 
-# Generate ~395 days of history and compute the index. Takes 60–90 seconds
-# and writes data/apix.db (~100 MB). Required on a fresh clone.
+# Generate ~395 days of simulated history and compute the index. Takes 2–3 minutes
+# and writes data/airis.db (~100 MB). Required on a fresh clone.
 python -m backend.seed
 
 # Serve the API
@@ -122,7 +125,7 @@ chmod +x start_backend.sh start_frontend.sh   # first time only
 `backend/seed.py` drops and recreates every table. To regenerate from scratch:
 
 ```bash
-rm -f data/apix.db && python -m backend.seed
+rm -f data/airis.db && python -m backend.seed
 ```
 
 ### Troubleshooting
@@ -137,96 +140,125 @@ rm -f data/apix.db && python -m backend.seed
 
 ---
 
-## The dashboard
+## Data modes — what is real and what is not
 
-Five pages, all served from the same API:
+Four labelled modes that are never silently mixed:
+
+| Mode | What it is | Ships with the repo? |
+|---|---|---|
+| `CONTROLLED` | The structural simulator (below). It validates the *engine*, not real fares. | Generated by `seed` |
+| `REAL_HISTORICAL` | A real dated panel, loaded with `python -m backend.ingest` **and a provenance file**. | **No.** Empty until you load one |
+| `REAL_LIVE` | Quotes the collectors observed on public pages. Indexed only when the departure date was confirmed on the page. | Accumulates via the daily job |
+| `OFFICIAL` | MoSPI CPI and DGCA aggregates, as reference series. Never flight-level quotes. | Yes |
+
+An earlier version labelled a randomly generated panel `REAL_HISTORICAL`. That file is gone. To backtest against MoSPI you need real observations:
+
+```bash
+python -m backend.ingest observations.csv --provenance prov.json          # REAL_HISTORICAL
+python -m backend.ingest partner_feed.csv --provenance prov.json --mode REAL_LIVE
+```
+
+Templates are in `data/templates/`. The ingest step **refuses** a file whose provenance does not name its source, licence, collector, method and period and state `"synthetic": false`. Rows the design cannot use (off-grid booking window, route outside the basket, sold out) are stored and flagged, never dropped. With ≥10 collection days the dashboard compares the real series with MoSPI.
+
+**The route basket.** MoSPI's Price Statistics Division decides the basket. Drop its file at `data/reference/psd_basket.csv` (`route_code,weight[,…]`, template provided) and it overrides the DGCA-derived weights; a malformed file fails loudly rather than falling back silently. Precedence: PSD file > DGCA traffic > labelled fallback.
+
+## The dashboard
 
 | Page | What it shows |
 |---|---|
-| **Overview** | Headline national index, seasonally adjusted series, MoM/YoY, CPI contribution, 30-day nowcast |
-| **Routes** | Per-route index and 120-day series, ordered by basket weight |
-| **Alerts** | Fare-surge and fare-drop detections with their z-scores |
-| **Quality** | Rejection rates by reason, accept rate by source, the collection-run log |
-| **Methodology** | The four failure modes and the index construction, in-app |
+| **Overview** | Headline index with 95% sampling band, total-fare vs base-fare basis, MoM/YoY, CPI contribution, 30-day nowcast |
+| **Lead time** | Fare-level premium of each booking window over T+30, elasticity, route × window and route × day heatmaps |
+| **Sources** | Registry and policy. Health is labelled *configured* (a decision) or *observed* (seen by a collector) |
+| **Validation** | (1) Does the engine recover a known truth, incl. a source-outage stress test. (2) Does the index track real fares — real data only |
+| **Routes / Alerts / Quality** | Per-route series, surge detections, rejection rates by reason and the run log |
+| **Methodology** | The construction, in-app |
 
 ## API
 
+Every route is registered once and mounted at both `/api` (dashboard) and `/api/v1` (NSO/RBI surface), so they cannot drift.
+
 | Endpoint | Returns |
 |---|---|
-| `GET /api/health` | Liveness probe |
-| `GET /api/meta` | Route basket, booking windows, sources, CPI weight |
-| `GET /api/index/national` | Daily series, SA series, MoM/YoY, 30-day nowcast, CPI contribution |
-| `GET /api/index/routes` | Latest value and 120-day series per route |
-| `GET /api/alerts` | Surge and drop alerts from the route-level index |
-| `GET /api/quality` | Rejection rates by reason, accept rate by source, recent runs |
-| `GET /api/route/{code}/fares` | Raw fare points for one route — **including rejected quotes and the rule that rejected them** |
+| `GET /health` | Liveness probe (always open) |
+| `GET /meta` | Basket, windows, sources, index method, data modes |
+| `GET /index/national?basis=fare\|base_fare&data_mode=` | Daily series with `std_error`, `ci_low`/`ci_high`, MoM/YoY, nowcast, CPI contribution |
+| `GET /index/weekly`, `/index/monthly`, `/index/routes` | Aggregated and per-route series |
+| `GET /basket` | Routes, weights, and who issued them (PSD / DGCA / fallback) |
+| `GET /lead-time` | Premium by booking window and route, elasticity |
+| `GET /validation` | Engine recovery + real-data panels + official reference |
+| `GET /diagnostics`, `/alerts`, `/quality`, `/sources` | Supporting views |
+| `GET /route/{code}/fares` | Raw fare points, **including rejected quotes and the rule that rejected them** |
+| `POST /collect/live` | One polite live sample. **Off by default** (see below) |
 
-That last endpoint is deliberate: it is the drill-down that shows the index is not a black box.
+### Security
+
+| Setting | Effect |
+|---|---|
+| `AIRIS_API_KEY` | When set, every `/api` and `/api/v1` route except `/health` needs `X-API-Key` (constant-time compare). The Vite dev proxy adds the key server-side, so it never enters the browser bundle. |
+| `AIRIS_CORS_ORIGINS` | Comma-separated allowed origins (default: the local Vite dev server) |
+| `AIRIS_ENABLE_LIVE_COLLECT=1` | Enables `POST /collect/live`. Even then it needs the key, or a loopback caller if no key is set; runs one at a time; 60 s cooldown |
+| `AIRIS_CONTACT_URL` | Contact URL in the collector's User-Agent |
+| `AIRIS_STATE_DIR` | Where the database, live log and real panels live (tests use a temp dir) |
 
 ---
 
 ## Repository layout
 
 ```
-apix-airfare-price-index/
+airis-airfare-price-index/
 ├── backend/
-│   ├── config.py           route basket, weights, booking windows, sources, thresholds
-│   ├── db.py               SQLite schema (SQLAlchemy) — 4 tables
-│   ├── cleaning.py         plausibility band, dedupe, MAD outlier rejection
-│   ├── index_engine.py     the statistical core — Jevons + Laspeyres, SA, alerts, nowcast
-│   ├── scrapers/
-│   │   ├── base.py         adapter interface, rate limiting, robots.txt
-│   │   ├── synthetic.py    structural fare-surface simulator (demo mode)
-│   │   └── live.py         real scraping adapters (httpx/BeautifulSoup + Playwright)
-│   ├── seed.py             generates a year of history and computes the index
-│   └── main.py             FastAPI app — 7 endpoints
-├── frontend/               React 18 + Vite + Recharts dashboard (5 pages)
-├── docs/methodology.md     full mathematical writeup
-└── data/apix.db            SQLite database — generated, git-ignored
+│   ├── config.py            basket, windows, sources, thresholds, method + security knobs
+│   ├── db.py                SQLite schema (SQLAlchemy)
+│   ├── cleaning.py          band, itinerary-aware dedupe, MAD outliers, structural rejections
+│   ├── index_engine.py      matched/pooled Jevons + Laspeyres, standard errors, lead-time surface
+│   ├── ingest.py            the only door for real data; requires provenance
+│   ├── persist.py           shared persistence helpers
+│   ├── seed.py              simulator history, basket, official series, re-ingest of real data
+│   ├── timeutil.py          timezone-safe UTC clock
+│   ├── main.py              FastAPI app (one router, mounted at /api and /api/v1)
+│   ├── scrapers/            adapter base + the structural simulator
+│   ├── sources/             basket (PSD), registry, IndiGo/Akasa collectors, date verification, DGCA/MoSPI loaders
+│   ├── jobs/                rotating-panel collection + the daily entry point
+│   └── validation/          engine recovery, MoSPI metrics, DGCA statement check
+├── frontend/                React 18 + Vite + Recharts (8 pages) with vitest render tests
+├── data/
+│   ├── reference/           MoSPI, DGCA (read-only inputs); optional psd_basket.csv
+│   ├── templates/           ingest and PSD basket templates
+│   ├── panels/              real panels + provenance (yours)
+│   └── live/observations.csv   append-only collection log the database is rebuilt from
+├── docs/methodology.md      the mathematical writeup
+└── tests/                   pytest (engine, cleaning, ingest, security, jobs, registry, ...)
 ```
-
-### Data model
-
-| Table | Holds |
-|---|---|
-| `routes` | The basket and its passenger-share weights |
-| `fare_quotes` | One observed price — the raw statistical unit, **including rejected rows and their reason** |
-| `index_values` | Computed points at `level ∈ {NATIONAL, ROUTE, WINDOW}` with SA, MoM, YoY, coverage |
-| `scrape_runs` | Audit trail — start, finish, mode, targets, collected, rejected, status |
-
-Nothing is ever deleted during cleaning. Rejected quotes stay in `fare_quotes` with `is_valid = False` and a `reject_reason`, which is what makes the rejection rate itself a publishable quality indicator.
 
 ---
 
-## Demo mode vs. live mode
+## Simulator (CONTROLLED mode)
 
-`backend/scrapers/synthetic.py` generates a full year of history from an explicit structural model:
+`backend/scrapers/synthetic.py` generates a year of history from an explicit structural model:
 
 ```
-fare = base_route_fare
-     × lead_time_surcharge     booking curve
-     × long_run_trend          ~6% annualised fuel and capacity drift
-     × annual_seasonality      May–June holidays, Oct–Dec festive
-     × day_of_week             Friday and Sunday departure premiums
-     × portal_bias             convenience fee vs. cashback
-     × promo_shock             flash sales
-     × lognormal_noise         inventory bucket randomness
-     × event_shock             ATF price spike, Diwali peak, capacity withdrawal
+fare = base_route_fare × lead_time_surcharge × long_run_trend (~6%/yr) × annual_seasonality
+     × day_of_week × portal_bias × promo_shock × lognormal_noise × event_shock
 ```
 
-**Why this exists:** a live scraper cannot backfill history. On day one of a real deployment there is one data point and nothing to compare it to. The statistical engine — which is the actual subject of this problem statement — cannot be demonstrated or validated without a year of plausible history behind it.
+plus, for simulated quotes only, fare components (base, taxes, UDF, and an OTA convenience fee that airlines selling direct do not charge). Real sources are never given components they did not publish.
 
-It is also a genuine validation strategy rather than a shortcut: because the generating model is explicit, the ground truth is known in closed form, and the index engine can be checked for whether it recovers the 6% drift and the three scripted shocks out of the noisy quotes. That check is impossible against live data.
+**What it is for.** Because the generating model is explicit, the noise-free truth can be computed with the *same* index arithmetic and the engine graded against it (`backend/validation/recovery.py`). On the bundled run the index recovers that truth with RMSE ≈ 0.55 points (base 100) and correlation > 0.998; when the highest-priced source is removed for half the series, the matched design's mean error is ≈ −0.1 points against ≈ −0.75 for the pooled design. The seed is deterministic across processes (it once depended on Python's randomised `hash()`).
 
-`backend/scrapers/live.py` contains the real collection adapters — httpx + BeautifulSoup for server-rendered pages, Playwright for JavaScript SPA portals — with rate limiting, jitter and robots.txt compliance built into the base class. Switching `mode="synthetic"` to `mode="live"` in `seed.py`, and filling in each portal's current CSS selectors in `SELECTOR_REGISTRY`, points the identical cleaning and index pipeline at real data. **The statistics do not change.** That is the point of the adapter boundary.
+**What it is not.** Evidence the index tracks real fares. The simulator and the estimator share assumptions; only real observations can answer that, which is why the two questions are separate on the Validation page.
 
-To use the Playwright adapters:
+## Collection
+
+`python -m backend.jobs.daily` samples today's cells from each enabled source using a **rotating panel**: a fixed budget of `(route × window)` cells per day, advancing deterministically so the whole basket is covered over `cells / budget` days. Every observation is appended to `data/live/observations.csv` (the durable record; the workflow commits it), then the REAL_LIVE index is rebuilt from that log.
+
+- A quote is indexed only if the collector **confirmed the departure date on the page**; otherwise it is stored and flagged `window_unverified`. The collectors currently detect but do not yet select the date, so live quotes are audit data until that is added.
+- Published tariff bands are reference data (`reference_band`), never transaction prices.
+- Source health is written only from what a collector actually saw. A wall (robots, CAPTCHA, WAF, auth, rate limit) stops that source for the day.
+- Exit codes: `0` collected or expected policy wall, `1` crash, `3` no quotes and a technical failure.
 
 ```bash
-pip install playwright && playwright install chromium
+pip install playwright && playwright install chromium     # JS-rendered pages
 ```
-
-They fall back silently to zero quotes if Playwright is absent, so the demo never crashes on a machine without a browser engine.
 
 ---
 
@@ -246,18 +278,23 @@ Relevant because the intended operator is a government statistical agency:
 
 Stated plainly, because an official statistic is judged on what it admits:
 
-- **Route weights are the mean of 24 published DGCA city-pair months** (August 2024–July 2026). A route-month that DGCA did not publish is left out, and the basket is renormalised. Booking-window weights remain illustrative.
-- **The CPI airfare weight (0.15%) is a placeholder** and is configurable, so MoSPI can plug in the official basket weight.
-- **Seasonal adjustment is classical decomposition**, not X-13ARIMA-SEATS. At 395 days of history the heavier method is not honest; the interface is where it drops in.
-- **The nowcast is Holt's linear smoothing**, published as indicative only. For an official statistic, a method a statistician can audit line by line beats a black box.
-- **The demo runs on synthetic data**, for the reasons set out above.
+- **The headline series is simulated.** It validates the engine; it does not show the index tracks real fares. That needs real observations (see *Data modes*).
+- **Route weights are passenger shares** (mean of 24 published DGCA city-pair months) unless the PSD supplies its own. Passenger shares are not expenditure shares; booking-window weights remain illustrative.
+- **The CPI airfare weight (0.15%) is a placeholder**, configurable so MoSPI can supply the official value.
+- **Standard errors are approximate.** They omit weight and coverage uncertainty; in simulation the nominal 95% band covers the truth on about 90% of days.
+- **Seasonal adjustment needs two years** and is withheld before then. Even then it is classical decomposition, not X-13ARIMA-SEATS.
+- **No chained rebase**: a source that appears after the base period is not matched until the index is rebased.
+- **Live collection does not yet select the departure date**, so live quotes are not yet indexed.
+- **The nowcast is Holt's linear smoothing**, indicative only.
+- **The bundled MoSPI series is the Rural All-India sample**; use the Combined series for headline comparisons.
 
 ## Roadmap
 
-- Swap illustrative weights for official DGCA passenger tables
-- Chained index with annual weight updates, rather than a fixed base
+- Date-picker interaction in the collectors, so live quotes become indexable
+- A licensed data-sharing feed under the Collection of Statistics Act, 2008 (the `ingest` path is ready for it)
+- Chained index with annual weight updates and source-entry rebasing
+- Expenditure-based route weights
 - X-13ARIMA-SEATS seasonal adjustment once the series supports it
-- Scheduled daily collection with retry and backfill
 - Postgres and a proper migration path for multi-year retention
 
 ---

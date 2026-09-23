@@ -20,11 +20,19 @@ The construction below is the standard national-statistical-office answer,
 and it is the same two-tier design the CPI itself uses:
 
   TIER 1 (elementary, no weights available inside the cell)
-      Geometric mean of fares within each
-          (collection date x route x booking window) cell,
-      then a JEVONS price relative against the base period.
-      -> geometric mean fixes P2; the cell definition fixes P1;
-         working in relatives rather than levels fixes P3.
+      MATCHED (default): the item is (route x booking window x source). Each
+      item's geometric-mean fare is divided by ITS OWN base-period price, and
+      the item relatives are then combined by an unweighted geometric mean
+      (Jevons). A portal's level premium cancels inside its own ratio, so a
+      source appearing or vanishing on a given day cannot move the index.
+      -> geometric mean fixes P2; the item definition fixes P1;
+         working in relatives of the same item fixes P3 *and* the source-mix
+         drift that a pooled cell average suffers from.
+
+      POOLED (legacy, AIRIS_INDEX_METHOD=pooled): quotes from all sources are
+      geometric-meaned into one (date x route x window) cell first. Kept only
+      so the two designs can be compared; its source-mix sensitivity is
+      exercised in tests/test_matched_model.py.
 
   TIER 2 (aggregation, weights available)
       Booking windows are combined by a weighted GEOMETRIC mean using
@@ -34,10 +42,17 @@ and it is the same two-tier design the CPI itself uses:
       the routes actually observed that day.
       -> renormalisation fixes P4.
 
+  UNCERTAINTY
+      Every national point carries an approximate sampling standard error
+      propagated from within-cell fare dispersion through the same weights.
+      It excludes base-period noise and weight uncertainty, and
+      validation/recovery.py checks how well it is calibrated.
+
   POST-PROCESSING
-      Classical multiplicative seasonal adjustment, month-on-month and
-      year-on-year rates, the contribution to headline CPI, surge detection,
-      and a Holt linear-trend nowcast.
+      Classical multiplicative seasonal adjustment (only once two full years
+      exist), month-on-month and year-on-year rates, the contribution to
+      headline CPI, surge detection, a Holt linear-trend nowcast, and the
+      lead-time price surface.
 """
 
 from __future__ import annotations
@@ -49,9 +64,12 @@ import numpy as np
 import pandas as pd
 
 from .config import (BOOKING_WINDOWS, CPI_AIRFARE_WEIGHT_PCT, INDEX_BASE,
-                     ROUTES, SURGE_WINDOW, SURGE_ZSCORE)
+                     INDEX_METHOD, MIN_BASE_OBS, ROUTES, SURGE_WINDOW,
+                     SURGE_ZSCORE)
 
+SA_MIN_DAYS = 730          # two full years before seasonal adjustment is honest
 WINDOW_WEIGHTS = {w[0]: w[2] for w in BOOKING_WINDOWS}
+WINDOW_DAYS = {w[0]: w[1] for w in BOOKING_WINDOWS}
 ROUTE_WEIGHTS = {r[0]: r[5] for r in ROUTES}
 
 
@@ -79,18 +97,95 @@ def geometric_mean(x: pd.Series) -> float:
     return float(np.exp(np.mean(np.log(v))))
 
 
-def elementary_cells(df: pd.DataFrame) -> pd.DataFrame:
-    """Collapse individual quotes into one price per elementary cell."""
+def _valid_priced(df: pd.DataFrame) -> pd.DataFrame:
     valid = df[df["is_valid"]].copy() if "is_valid" in df.columns else df.copy()
     if "fare" in valid.columns:
-        valid = valid[valid["fare"].notna()].copy()
+        valid = valid[valid["fare"].notna() & (valid["fare"] > 0)].copy()
+    valid["_ln"] = np.log(valid["fare"].astype(float))
+    return valid
+
+
+def _ln_sampling_var(g_n: pd.Series, g_lnvar: pd.Series) -> pd.Series:
+    """Variance of a cell's mean log fare = within-cell variance / n.
+
+    Cells with a single quote have no dispersion estimate; they borrow the
+    median dispersion of the cells that do, so thin cells are not treated as
+    perfectly certain.
+    """
+    ok = g_lnvar.notna() & (g_n >= 2)
+    fallback = float(g_lnvar[ok].median()) if ok.any() else 0.02
+    var = g_lnvar.where(ok, fallback)
+    return var / g_n.clip(lower=1)
+
+
+def elementary_cells(df: pd.DataFrame) -> pd.DataFrame:
+    """POOLED cell: one price per (date x route x window), all sources merged."""
+    valid = _valid_priced(df)
     cells = (valid.groupby(["collection_date", "route_code", "booking_window"],
                            observed=True)
                   .agg(cell_price=("fare", geometric_mean),
                        n=("fare", "size"),
-                       n_sources=("source_code", "nunique"))
+                       n_sources=("source_code", "nunique"),
+                       _lnvar=("_ln", "var"))
                   .reset_index())
-    return cells
+    cells["lnvar_mean"] = _ln_sampling_var(cells["n"], cells["_lnvar"])
+    return cells.drop(columns=["_lnvar"])
+
+
+def item_cells(df: pd.DataFrame) -> pd.DataFrame:
+    """MATCHED item cell: (date x route x window x source)."""
+    valid = _valid_priced(df)
+    cells = (valid.groupby(["collection_date", "route_code", "booking_window",
+                            "source_code"], observed=True)
+                  .agg(cell_price=("fare", geometric_mean),
+                       n=("fare", "size"),
+                       _lnvar=("_ln", "var"))
+                  .reset_index())
+    cells["lnvar_mean"] = _ln_sampling_var(cells["n"], cells["_lnvar"])
+    return cells.drop(columns=["_lnvar"])
+
+
+def item_base_prices(cells: pd.DataFrame, base_start: date, base_end: date,
+                     min_obs: int = MIN_BASE_OBS) -> pd.DataFrame:
+    """Each item's own base price: the geometric mean of its daily cell
+    prices across the base period. An item needs `min_obs` base days, or
+    its base is too noisy to divide by and it sits out (matched-model rule)."""
+    mask = ((cells["collection_date"] >= base_start)
+            & (cells["collection_date"] <= base_end))
+    base = (cells[mask].groupby(["route_code", "booking_window", "source_code"],
+                                observed=True)
+                       .agg(base_price=("cell_price", geometric_mean),
+                            base_days=("cell_price", "size"),
+                            _vsum=("lnvar_mean", "sum"))
+                       .reset_index())
+    # The base price is itself an estimate. Its error is common to every later
+    # relative of the item, so it is carried into the standard error:
+    # Var(mean of D daily log prices) = sum(daily variances) / D^2.
+    base["base_lnvar"] = base["_vsum"] / base["base_days"] ** 2
+    span = (base_end - base_start).days + 1
+    return base[base["base_days"] >= min(min_obs, span)].drop(
+        columns=["base_days", "_vsum"])
+
+
+def matched_relatives(cells: pd.DataFrame, base: pd.DataFrame) -> pd.DataFrame:
+    """Item relatives -> one Jevons relative per (date, route, window).
+
+    relative_item = cell_price(t) / base_price(item)      same item both sides
+    relative_cell = geometric mean of the item relatives  equal source weights
+    """
+    m = cells.merge(base, on=["route_code", "booking_window", "source_code"],
+                    how="inner")
+    m["_lnrel"] = np.log(m["cell_price"] / m["base_price"])
+    m["_itemvar"] = m["lnvar_mean"] + m["base_lnvar"]
+    g = m.groupby(["collection_date", "route_code", "booking_window"],
+                  observed=True)
+    out = g.agg(_lnrel=("_lnrel", "mean"),
+                n=("n", "sum"),
+                n_sources=("source_code", "nunique"),
+                _v=("_itemvar", "sum")).reset_index()
+    out["relative"] = np.exp(out["_lnrel"])
+    out["lnvar_rel"] = out["_v"] / out["n_sources"] ** 2
+    return out.drop(columns=["_lnrel", "_v"])
 
 
 def base_prices(cells: pd.DataFrame, base_start: date,
@@ -109,6 +204,8 @@ def jevons_relatives(cells: pd.DataFrame, base: pd.DataFrame) -> pd.DataFrame:
     """Price relative = current cell price / base cell price."""
     merged = cells.merge(base, on=["route_code", "booking_window"], how="left")
     merged["relative"] = merged["cell_price"] / merged["base_price"]
+    if "lnvar_mean" in merged.columns:
+        merged["lnvar_rel"] = merged["lnvar_mean"]
     return merged.dropna(subset=["relative"])
 
 
@@ -124,18 +221,22 @@ def route_index(rel: pd.DataFrame) -> pd.DataFrame:
     rel = rel.copy()
     rel["w"] = rel["booking_window"].map(WINDOW_WEIGHTS).astype(float)
     rel["lnr"] = np.log(rel["relative"])
+    if "lnvar_rel" not in rel.columns:
+        rel["lnvar_rel"] = np.nan
 
-    g = rel.groupby(["collection_date", "route_code"], observed=True)
-    out = g.apply(
-        lambda d: pd.Series({
-            # renormalise weights over the windows actually present
-            "index_value": INDEX_BASE * np.exp(
-                np.sum(d["w"] * d["lnr"]) / np.sum(d["w"])),
+    def one(d):
+        wsum = np.sum(d["w"])
+        share = d["w"] / wsum      # renormalise over the windows present
+        var = np.sum(share ** 2 * d["lnvar_rel"])
+        return pd.Series({
+            "index_value": INDEX_BASE * np.exp(np.sum(share * d["lnr"])),
             "n_quotes": int(d["n"].sum()),
             "windows_covered": int(d["booking_window"].nunique()),
-        }),
-        include_groups=False,
-    ).reset_index()
+            "se_ln": float(np.sqrt(var)) if np.isfinite(var) else np.nan,
+        })
+
+    g = rel.groupby(["collection_date", "route_code"], observed=True)
+    out = g.apply(one, include_groups=False).reset_index()
     out["coverage_pct"] = 100 * out["windows_covered"] / len(WINDOW_WEIGHTS)
     return out
 
@@ -149,15 +250,24 @@ def national_index(routes_df: pd.DataFrame) -> pd.DataFrame:
     question."""
     d = routes_df.copy()
     d["w"] = d["route_code"].map(ROUTE_WEIGHTS).astype(float)
+    d = d[d["w"].notna() & (d["w"] > 0)]      # routes outside the basket carry no weight
+
+    if "se_ln" not in d.columns:
+        d["se_ln"] = np.nan
 
     def agg(g):
         wsum = g["w"].sum()
+        share = g["w"] / wsum
+        # delta method: Var(sum share_r * I_r) with I_r = 100*exp(ln I_r/100..)
+        # each route's index moves by I_r * se_ln in level terms.
+        var = np.sum((share * g["index_value"] * g["se_ln"]) ** 2)
         return pd.Series({
-            "index_value": float(np.sum(g["w"] * g["index_value"]) / wsum),
+            "index_value": float(np.sum(share * g["index_value"])),
             "n_quotes": int(g["n_quotes"].sum()),
             "routes_covered": int(g["route_code"].nunique()),
             # what share of the *weighted* basket we actually observed
             "coverage_pct": round(100 * wsum / sum(ROUTE_WEIGHTS.values()), 2),
+            "std_error": float(np.sqrt(var)) if np.isfinite(var) else np.nan,
         })
 
     nat = (d.groupby("collection_date", observed=True)
@@ -181,8 +291,12 @@ def seasonal_adjust(nat: pd.DataFrame, col: str = "index_value") -> pd.DataFrame
     idea in 15 lines and is honest about being indicative."""
     d = nat.copy().sort_values("collection_date").reset_index(drop=True)
     d["date"] = pd.to_datetime(d["collection_date"])
-    if len(d) < 60:
-        d["index_sa"] = d[col]
+    # A calendar-month seasonal factor needs at least two observations of each
+    # month. With one year of history each month is seen once, so the "factor"
+    # is just that month's own deviation from trend and the adjustment erases
+    # genuine movement. Refuse rather than publish that.
+    if (d["date"].max() - d["date"].min()).days + 1 < SA_MIN_DAYS:
+        d["index_sa"] = np.nan
         return d
 
     trend = d[col].rolling(31, center=True, min_periods=15).mean()
@@ -352,23 +466,134 @@ def monthly_index(nat: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------
-# ORCHESTRATOR
+# LEAD-TIME PRICE SURFACE
 # ---------------------------------------------------------------------
-def compute_all(quotes: pd.DataFrame,
-                base_period_days: int = 30) -> Dict[str, pd.DataFrame]:
-    """Full pipeline: quotes -> cells -> relatives -> route -> national."""
+def lead_time_surface(quotes: pd.DataFrame, last_days: int = 30,
+                      series_days: int = 90, ref_window: str = "W30") -> dict:
+    """How much more (or less) does a seat cost when bought N days out?
+
+    This is the fare *level* premium against the T+30 window, matched by
+    (route, source) so portal level differences cancel:
+
+        premium(w) = geomean over routes/sources of price(w) / price(W30)
+
+    It replaces the earlier ratio of two window *indices*, which compared two
+    series each rebased to 100 and so hovered near 1 whatever the real gap.
+
+    The elasticity is the OLS slope of ln(premium) on ln(days ahead): the
+    percentage change in fare for a 1% longer booking horizon (negative =
+    earlier is dearer). Departure dates differ by window, so day-of-week and
+    season are averaged over the look-back rather than removed; a short
+    look-back therefore carries that noise.
+    """
     if quotes.empty:
         return {}
+    cells = item_cells(quotes)
+    if cells.empty or ref_window not in set(cells["booking_window"]):
+        return {}
+    cells = cells.copy()
+    cells["_ln"] = np.log(cells["cell_price"])
+    ref = cells[cells["booking_window"] == ref_window][
+        ["collection_date", "route_code", "source_code", "_ln"]
+    ].rename(columns={"_ln": "_ln_ref"})
+    m = cells.merge(ref, on=["collection_date", "route_code", "source_code"])
+    m["lnratio"] = m["_ln"] - m["_ln_ref"]
 
+    def weighted(df_, by):
+        """source-mean within route, then route-weighted mean."""
+        r = df_.groupby(by + ["route_code"], observed=True)["lnratio"].mean().reset_index()
+        r["w"] = r["route_code"].map(ROUTE_WEIGHTS).fillna(0.0).astype(float)
+        r["wl"] = r["w"] * r["lnratio"]
+        agg = r.groupby(by, observed=True).agg(wl=("wl", "sum"), w=("w", "sum"))
+        return (agg["wl"] / agg["w"].replace(0, np.nan))
+
+    last = m["collection_date"].max()
+    recent = m[m["collection_date"] > last - timedelta(days=last_days)]
+    national = weighted(recent, ["booking_window"])
+    windows = []
+    for w, lr in national.items():
+        windows.append({
+            "window": w, "days_ahead": WINDOW_DAYS.get(w),
+            "premium_vs_ref": round(float(np.exp(lr)), 4),
+        })
+    windows.sort(key=lambda r: r["days_ahead"] or 0)
+
+    by_route = {}
+    rr = recent.groupby(["route_code", "booking_window"], observed=True)["lnratio"].mean()
+    for (code, w), lr in rr.items():
+        by_route.setdefault(code, {})[w] = round(float(np.exp(lr)), 4)
+
+    xs = np.log([r["days_ahead"] for r in windows if r["days_ahead"]])
+    ys = np.log([r["premium_vs_ref"] for r in windows if r["days_ahead"]])
+    elasticity = r2 = None
+    if len(xs) >= 3 and np.ptp(xs) > 0:
+        slope, intercept = np.polyfit(xs, ys, 1)
+        pred = slope * xs + intercept
+        ss_res = float(np.sum((ys - pred) ** 2))
+        ss_tot = float(np.sum((ys - ys.mean()) ** 2)) or 1.0
+        elasticity, r2 = round(float(slope), 4), round(1 - ss_res / ss_tot, 4)
+
+    ser = weighted(m[m["collection_date"] > last - timedelta(days=series_days)],
+                   ["collection_date", "booking_window"]).reset_index(name="lnratio")
+    series = [{"date": str(r["collection_date"]), "window": r["booking_window"],
+               "premium_vs_ref": round(float(np.exp(r["lnratio"])), 4)}
+              for _, r in ser.iterrows() if np.isfinite(r["lnratio"])]
+    return {
+        "reference_window": ref_window,
+        "period": {"start": str(recent["collection_date"].min()), "end": str(last),
+                   "look_back_days": last_days},
+        "windows": windows,
+        "elasticity": elasticity,
+        "elasticity_r2": r2,
+        "by_route": by_route,
+        "series": series,
+        "note": ("Fare-level premium against the T+30 window, matched by route and "
+                 "source. Not a ratio of window indices."),
+    }
+
+
+# ---------------------------------------------------------------------
+# ORCHESTRATOR
+# ---------------------------------------------------------------------
+def compute_all(quotes: pd.DataFrame, base_period_days: int = 30,
+                method: str | None = None,
+                price_col: str = "fare") -> Dict[str, pd.DataFrame]:
+    """Full pipeline: quotes -> cells -> relatives -> route -> national.
+
+    method     "matched" (default) or "pooled" - see the module docstring.
+    price_col  "fare" (total, what the consumer pays) or "base_fare" (ex taxes,
+               UDF and convenience fee). Rows without the chosen column are
+               left out of that index rather than back-filled.
+    """
+    if quotes.empty:
+        return {}
+    method = method or INDEX_METHOD
     quotes = quotes.copy()
+    if price_col != "fare":
+        if price_col not in quotes.columns:
+            return {}
+        quotes = quotes[quotes[price_col].notna()].copy()
+        if quotes.empty:
+            return {}
+        quotes["fare"] = quotes[price_col]
     quotes["collection_date"] = pd.to_datetime(quotes["collection_date"]).dt.date
 
-    cells = elementary_cells(quotes)
-    start = cells["collection_date"].min()
-    base_end = start + timedelta(days=base_period_days - 1)
-    base = base_prices(cells, start, base_end)
-
-    rel = jevons_relatives(cells, base)
+    if method == "pooled":
+        cells = elementary_cells(quotes)
+        start = cells["collection_date"].min()
+        base_end = start + timedelta(days=base_period_days - 1)
+        base = base_prices(cells, start, base_end)
+        rel = jevons_relatives(cells, base)
+    else:
+        cells = item_cells(quotes)
+        if cells.empty:
+            return {}
+        start = cells["collection_date"].min()
+        base_end = start + timedelta(days=base_period_days - 1)
+        base = item_base_prices(cells, start, base_end)
+        rel = matched_relatives(cells, base)
+    if rel.empty:
+        return {}
     routes_df = route_index(rel)
     nat = national_index(routes_df)
     nat = seasonal_adjust(nat)
@@ -386,4 +611,6 @@ def compute_all(quotes: pd.DataFrame,
         "monthly": monthly_index(nat),
         "contributions": contrib,
         "base_period": (start, base_end),
+        "method": method,
+        "price_basis": price_col,
     }

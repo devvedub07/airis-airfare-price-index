@@ -13,6 +13,7 @@ from ..scrapers.base import FareSource, RateLimiter
 from .browser import persist_and_close, open_page
 from .classifier import classify_response
 from .live_indigo import amounts_from_payload, city_name
+from .verify import date_in_text
 from .types import CollectionResult, RawQuote
 
 log = logging.getLogger("airis.live")
@@ -117,7 +118,7 @@ class PolicyAwareAkasaSource(FareSource):
         return out
 
     def _fares_from_text(self, text: str) -> List[float]:
-        from ..scrapers.live import parse_money
+        from .money import parse_money
         found = []
         for token in _RUPEE.findall(text or ""):
             fare = parse_money(token)
@@ -216,7 +217,7 @@ class PolicyAwareAkasaSource(FareSource):
         quotes = self._quotes(
             fares, route_code, collection_date, departure_date,
             booking_window, days_ahead, pdf_url, "fare-sheet-pdf",
-            source_type="TARIFF", data_mode="OFFICIAL",
+            source_type="TARIFF", data_mode="REAL_LIVE",
         )
         return CollectionResult(
             health="AVAILABLE",
@@ -394,7 +395,7 @@ class PolicyAwareAkasaSource(FareSource):
             return tariff
         if tariff and tariff.health in ("ROBOTS_DISALLOWED", "ROBOTS_UNREADABLE"):
             return tariff
-        url, _body, fares, cls = self._collect_widget(
+        url, body, fares, cls = self._collect_widget(
             origin, destination, departure_date
         )
         if urlparse(url).netloc and urlparse(url).netloc != urlparse(self.base_url).netloc:
@@ -405,6 +406,9 @@ class PolicyAwareAkasaSource(FareSource):
             fares, route_code, collection_date, departure_date,
             booking_window, days_ahead, url, cls.get("engine", "playwright"),
         )
+        verified = date_in_text(body, url, departure_date)
+        for q in quotes:
+            q.meta["date_verified"] = verified
         detail = cls.get("detail") or (tariff.detail if tariff else "")
         if quotes:
             detail = (

@@ -9,6 +9,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 from .config import DB_URL
+from .timeutil import utcnow
 
 engine = create_engine(DB_URL, connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
@@ -82,6 +83,7 @@ class IndexValue(Base):
     yoy_pct = Column(Float)
     n_quotes = Column(Integer)
     coverage_pct = Column(Float)
+    std_error = Column(Float)      # approximate sampling SE, index points
     data_mode = Column(String, nullable=False, default="CONTROLLED", index=True)
     run_id = Column(Integer)
 
@@ -106,7 +108,7 @@ class OfficialReferenceSeries(Base):
     index_value = Column(Float)
     inflation = Column(Float)
     extra = Column(Text)
-    imported_at = Column(DateTime, default=datetime.utcnow)
+    imported_at = Column(DateTime, default=utcnow)
 
 
 class SourceRegistry(Base):
@@ -120,6 +122,9 @@ class SourceRegistry(Base):
     policy_status = Column(String, default="REVIEW")
     policy_note = Column(Text)
     health = Column(String, default="DISABLED")
+    # "configured" = a policy decision written into the registry;
+    # "observed"   = the last thing a collector actually saw on the wire.
+    health_basis = Column(String, default="configured")
     js_required = Column(Boolean, default=False)
     enabled = Column(Boolean, default=False)
 
@@ -128,7 +133,7 @@ class SourceHealthEvent(Base):
     __tablename__ = "source_health_events"
     id = Column(Integer, primary_key=True, autoincrement=True)
     source_code = Column(String, nullable=False, index=True)
-    observed_at = Column(DateTime, default=datetime.utcnow)
+    observed_at = Column(DateTime, default=utcnow)
     health = Column(String, nullable=False)
     collection_status = Column(String)
     http_status = Column(Integer)
@@ -151,7 +156,7 @@ class RouteBasketVersion(Base):
 class IndexRun(Base):
     __tablename__ = "index_runs"
     id = Column(Integer, primary_key=True, autoincrement=True)
-    computed_at = Column(DateTime, default=datetime.utcnow)
+    computed_at = Column(DateTime, default=utcnow)
     data_mode = Column(String, nullable=False)
     input_hash = Column(String)
     config_hash = Column(String)
@@ -162,7 +167,7 @@ class IndexRun(Base):
 class ScrapeRun(Base):
     __tablename__ = "scrape_runs"
     id = Column(Integer, primary_key=True, autoincrement=True)
-    started_at = Column(DateTime, default=datetime.utcnow)
+    started_at = Column(DateTime, default=utcnow)
     finished_at = Column(DateTime)
     mode = Column(String)
     data_mode = Column(String)

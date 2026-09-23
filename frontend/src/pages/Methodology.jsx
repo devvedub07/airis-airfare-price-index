@@ -52,12 +52,12 @@ export default function Methodology() {
           <div>
             <h4>Aggregate — Tier 1 (elementary)</h4>
             <p>
-              Within each cell, take the <strong>geometric mean</strong> of surviving
-              fares, then compute a <strong>Jevons price relative</strong> against
-              that cell's base-period price. Geometric mean is robust to the
-              right-skewed fare distribution; working in relatives rather than
-              price levels makes the index immune to constant portal-level bias
-              (convenience fees, cashback).
+              The item is (route × booking window × <strong>source</strong>). Each item's
+              geometric-mean fare is divided by <strong>its own</strong> base-period price and
+              the item relatives are combined by a <strong>Jevons</strong> (unweighted geometric)
+              mean. A portal's level premium cancels inside its own ratio, so a source
+              appearing or vanishing cannot move the index — the failure a pooled cell
+              average has, and which the outage stress test on the Validation page measures.
             </p>
             <div className="formula">{`cell_price(date, route, window) = exp( mean( ln(fare) ) )
 relative = cell_price / base_period_price`}</div>
@@ -175,10 +175,11 @@ national_idx =       Σ w_route  · route_index        / Σ w_route   (renormali
         <ol className="ppt-notes">
           <li>CPI airfare is manual and lagged; airis measures the online price surface.</li>
           <li>The number is a Jevons cell aggregate, weighted by DGCA passenger shares and renormalised for coverage.</li>
-          <li>T+1 and T+45 are different products, shown on the elasticity page.</li>
+          <li>T+1 and T+45 are different products; the lead-time page shows the fare-level premium of each window over T+30.</li>
           <li>A blocked source is published as blocked. The index still publishes.</li>
-          <li>Validation compares the daily historical index with the MoSPI monthly series held as a step.</li>
-          <li>The data-mode banner keeps the controlled harness, historical backtest, and live quotes separate.</li>
+          <li>Validation asks two separate questions: does the engine recover a known truth (simulated data), and does the index track real fares (only when real observations were loaded with provenance).</li>
+          <li>The data-mode banner keeps the simulator, real panels, live quotes and official series separate.</li>
+          <li>Each national point carries an approximate sampling standard error; seasonal adjustment appears only once two full years exist.</li>
         </ol>
       </div>
     </>

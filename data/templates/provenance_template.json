@@ -1,0 +1,8 @@
+{
+  "source": "Who or what produced these observations (portal, partner, dataset name)",
+  "license": "Terms under which the data may be used and published",
+  "collected_by": "Organisation or person responsible",
+  "method": "How prices were observed (e.g. public search page, partner API, licensed feed)",
+  "period": "2026-06-16/2026-07-20",
+  "synthetic": false
+}

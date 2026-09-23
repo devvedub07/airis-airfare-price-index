@@ -10,6 +10,7 @@ import pandas as pd
 
 from ..config import MOSPI_CSV
 from ..db import OfficialReferenceSeries, SessionLocal
+from ..timeutil import utcnow
 
 MONTHS = {
     "january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6,
@@ -57,7 +58,7 @@ def import_csv(path: Path | None = None) -> int:
                 index_value=float(r["index"]) if pd.notna(r.get("index")) else None,
                 inflation=float(r["inflation"]) if pd.notna(r.get("inflation")) else None,
                 extra=json.dumps(extra, default=str),
-                imported_at=datetime.utcnow(),
+                imported_at=utcnow(),
             ))
             n += 1
         session.commit()

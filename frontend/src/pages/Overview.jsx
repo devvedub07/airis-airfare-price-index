@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
-  ResponsiveContainer, ComposedChart, Line, XAxis, YAxis, CartesianGrid,
+  ResponsiveContainer, ComposedChart, Line, Area, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, ReferenceLine,
 } from "recharts";
 import { api } from "../api.js";
@@ -25,10 +25,12 @@ function ChangeChip({ value, label }) {
 export default function Overview() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [basis, setBasis] = useState("fare");
 
   useEffect(() => {
-    api.national(395).then(setData).catch((e) => setError(e.message));
-  }, []);
+    setData(null);
+    api.national(395, "CONTROLLED", basis).then(setData).catch((e) => setError(e.message));
+  }, [basis]);
 
   if (error) return <PageError eyebrow="airis · National headline" title="Airfare Price Index" error={error} />;
   if (!data) return <div className="state-msg" role="status">Loading national index…</div>;
@@ -37,8 +39,10 @@ export default function Overview() {
     date: s.date,
     index_value: s.index_value,
     index_sa: s.index_sa,
+    band: s.ci_low != null && s.ci_high != null ? [s.ci_low, s.ci_high] : null,
     forecast: null,
   }));
+  const saAvailable = data.seasonal_adjustment?.available;
   const lastActualDate = merged.length ? merged[merged.length - 1].date : null;
   const forecastPoints = data.forecast.map((f) => ({
     date: f.date, index_value: null, index_sa: null, forecast: f.index_value,
@@ -68,12 +72,23 @@ export default function Overview() {
           <div className="chip-row">
             <ChangeChip value={data.latest.mom_pct} label="MoM" />
             <ChangeChip value={data.latest.yoy_pct} label="YoY" />
+            {data.latest.std_error != null && (
+              <span className="chip" title="Approximate sampling standard error">
+                ± {(1.96 * data.latest.std_error).toFixed(2)} pts (95%)
+              </span>
+            )}
             <span className="chip">
               {data.latest.coverage_pct?.toFixed(0)}% basket coverage · {fmtDate(data.latest.date)} · {data.latest.data_mode}
             </span>
           </div>
         </div>
 
+        <div className="chip-row" style={{ marginBottom: 8 }}>
+          <button type="button" className="text-btn" disabled={basis === "fare"}
+                  onClick={() => setBasis("fare")}>Total fare (what the traveller pays)</button>
+          <button type="button" className="text-btn" disabled={basis === "base_fare"}
+                  onClick={() => setBasis("base_fare")}>Base fare (ex taxes, UDF, convenience fee)</button>
+        </div>
         <ResponsiveContainer width="100%" height={340}>
           <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: -14, bottom: 0 }}>
             <CartesianGrid stroke="var(--paper-line)" vertical={false} />
@@ -99,20 +114,36 @@ export default function Overview() {
             />
             <Legend wrapperStyle={{ fontSize: 12 }} />
             <ReferenceLine y={100} stroke="var(--ink-300)" strokeDasharray="3 3" />
+            <Area
+              type="monotone" dataKey="band" name="95% sampling band"
+              stroke="none" fill="var(--slate)" fillOpacity={0.16} isAnimationActive={false}
+            />
             <Line
               type="monotone" dataKey="index_value" name="Daily index"
               stroke="var(--ink-900)" strokeWidth={1.6} dot={false} isAnimationActive={false}
             />
-            <Line
-              type="monotone" dataKey="index_sa" name="Seasonally adjusted"
-              stroke="var(--slate)" strokeWidth={1.8} dot={false} isAnimationActive={false}
-            />
+            {saAvailable && (
+              <Line
+                type="monotone" dataKey="index_sa" name="Seasonally adjusted"
+                stroke="var(--slate)" strokeWidth={1.8} dot={false} isAnimationActive={false}
+              />
+            )}
             <Line
               type="monotone" dataKey="forecast" name="30-day nowcast"
               stroke="var(--marigold)" strokeWidth={1.8} strokeDasharray="5 4" dot={false} isAnimationActive={false}
             />
           </ComposedChart>
         </ResponsiveContainer>
+        {!saAvailable && (
+          <p className="panel-note" style={{ marginTop: 8 }}>
+            Seasonally adjusted series withheld: {data.seasonal_adjustment?.reason}
+          </p>
+        )}
+        <p className="panel-note" style={{ marginTop: 4 }}>
+          Method: <code>{data.method}</code> · basis: <code>{data.basis}</code>. The shaded band is
+          an approximate sampling error (within-cell dispersion and base-period noise); it does
+          not cover weight or coverage uncertainty.
+        </p>
       </div>
 
       {data.contributions?.length > 0 && (
@@ -189,7 +220,8 @@ function PageHead() {
       <p className="page-dek">
         Daily airfare index for SIH26056. CPI airfare is lagged; this series is a
         price surface with coverage, not a mean. The headline chart is the CONTROLLED
-        methodology harness. Open Validation for the historical backtest against MoSPI.
+        simulator, which validates the engine. Open Validation for the engine-recovery test and,
+        once real observations are loaded, the comparison with MoSPI.
       </p>
     </div>
   );

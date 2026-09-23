@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..config import MAX_VALID_FARE, MIN_VALID_FARE
-from ..scrapers.live import parse_money
+from .money import parse_money
 
 
 def _num(value) -> float | None:

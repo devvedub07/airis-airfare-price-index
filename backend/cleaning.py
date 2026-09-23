@@ -12,8 +12,23 @@ Scraped fares are dirty in four specific ways, and each gets its own rule:
                           audit but excluded from the index by a
                           Median-Absolute-Deviation filter within each
                           (date, route, booking-window) cell.
-  4. Duplicates        -> the same itinerary listed twice by one OTA. Killed by
-                          de-duplicating on (source, route, departure, fare).
+  4. Duplicates        -> the same itinerary listed twice by one OTA in the same
+                          collection cell. The key is the full itinerary identity
+                          (source, route, collection date, departure, window,
+                          airline, flight number, departure hour, fare). Two
+                          different flights that happen to share a fare bucket are
+                          NOT duplicates, and without any itinerary identity
+                          (no flight number and no departure hour) we do not
+                          de-duplicate at all - we cannot tell them apart.
+  5. Unverified windows-> a quote whose departure date the collector could not
+                          confirm on the page. Rejected as `window_unverified`
+                          rather than filed under a booking window it may not
+                          belong to.
+  6. Reference bands   -> published tariff min/max bands (source_type TARIFF).
+                          They are regulatory envelopes, not transaction prices.
+                          Kept for audit as `reference_band`, never indexed.
+  7. Broken splits     -> base + taxes + UDF + convenience that does not add up
+                          to the total. Rejected as `component_mismatch`.
 
 We flag rather than delete. `is_valid=False` rows stay in the database so that
 the rejection rate itself becomes a published quality indicator.
@@ -24,7 +39,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .config import MAD_THRESHOLD, MAX_VALID_FARE, MIN_VALID_FARE
+from .config import (COMPONENT_TOLERANCE, MAD_THRESHOLD, MAX_VALID_FARE,
+                     MIN_VALID_FARE)
 
 
 def modified_zscore(x: np.ndarray) -> np.ndarray:
@@ -37,6 +53,43 @@ def modified_zscore(x: np.ndarray) -> np.ndarray:
         # Degenerate cell (all identical fares) - nothing to reject.
         return np.zeros_like(x)
     return 0.6745 * (x - med) / mad
+
+
+_ITINERARY_KEY = ["source_code", "route_code", "collection_date", "departure_date",
+                  "booking_window", "airline", "flight_number", "depart_hour", "fare"]
+
+
+def _component_mismatch(df: pd.DataFrame) -> pd.Series:
+    """True where source-published components exist but do not sum to the total.
+
+    Only rows with both a base fare and taxes are checked; a row that carries
+    a total alone is never touched (components are never invented).
+    """
+    if not {"base_fare", "taxes"} <= set(df.columns):
+        return pd.Series(False, index=df.index)
+    parts = df["base_fare"].notna() & df["taxes"].notna() & df["fare"].notna()
+    total = df["base_fare"].fillna(0) + df["taxes"].fillna(0)
+    for extra in ("udf_fee", "convenience_fee", "other_fees"):
+        if extra in df.columns:
+            total = total + df[extra].fillna(0)
+    return parts & ((total - df["fare"]).abs() > COMPONENT_TOLERANCE)
+
+
+def _duplicates(df: pd.DataFrame) -> pd.Series:
+    """Repeat listings of the same itinerary within a collection cell."""
+    out = pd.Series(False, index=df.index)
+    live = df["is_valid"] & df["fare"].notna()
+    if "observation_id" in df.columns:
+        oid = df["observation_id"].notna()
+        out |= df.duplicated(subset=["observation_id"], keep="first") & oid & live
+    for col in _ITINERARY_KEY:
+        if col not in df.columns:
+            df[col] = None
+    has_identity = df["flight_number"].notna() | df["depart_hour"].notna()
+    key = df.loc[live & has_identity, _ITINERARY_KEY]
+    dup = key.fillna("").astype(str).duplicated(keep="first")
+    out.loc[dup[dup].index] = True
+    return out & live
 
 
 def clean(df: pd.DataFrame) -> pd.DataFrame:
@@ -57,14 +110,23 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
     df.loc[zero_sold, "reject_reason"] = "sold_out"
     df.loc[zero_sold, "fare"] = np.nan
 
+    def _reject(mask, reason):
+        mask = mask & df["is_valid"]
+        df.loc[mask, ["is_valid", "reject_reason"]] = [False, reason]
+
+    # Reference bands and unverified windows are policy rejections: they are
+    # decided before any statistics touch the row.
+    if "source_type" in df.columns:
+        _reject(df["source_type"].eq("TARIFF"), "reference_band")
+    if "date_verified" in df.columns:
+        _reject(df["date_verified"].eq(False), "window_unverified")
+
     priced = df["is_valid"] & df["fare"].notna()
     band = priced & ((df["fare"] < MIN_VALID_FARE) | (df["fare"] > MAX_VALID_FARE))
-    df.loc[band, ["is_valid", "reject_reason"]] = [False, "out_of_band"]
+    _reject(band, "out_of_band")
 
-    dupe_keys = ["source_code", "route_code", "departure_date", "fare"]
-    priced_valid = df["is_valid"] & df["fare"].notna()
-    dupes = df.duplicated(subset=dupe_keys, keep="first")
-    df.loc[dupes & priced_valid, ["is_valid", "reject_reason"]] = [False, "duplicate"]
+    _reject(_component_mismatch(df), "component_mismatch")
+    _reject(_duplicates(df), "duplicate")
 
     cell = ["collection_date", "route_code", "booking_window"]
     live = df["is_valid"] & df["fare"].notna()

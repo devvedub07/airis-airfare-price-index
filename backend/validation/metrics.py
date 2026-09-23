@@ -28,8 +28,8 @@ def aligned_metrics(apx_monthly: pd.DataFrame, official: pd.DataFrame) -> dict:
         return {
             "n_months": int(len(m)),
             "note": "Need at least two overlapping months to compare growth rates.",
-            "mae": None, "rmse": None, "mape": None, "correlation": None,
-            "tracking_error": None,
+            "mae": None, "rmse": None, "correlation": None,
+            "direction_agreement_pct": None, "tracking_error": None,
         }
     m = m.sort_values("period_date")
     m["apx_mom"] = m["apx"].pct_change() * 100
@@ -37,22 +37,26 @@ def aligned_metrics(apx_monthly: pd.DataFrame, official: pd.DataFrame) -> dict:
     g = m.dropna(subset=["apx_mom", "off_mom"])
     if g.empty:
         return {"n_months": int(len(m)), "mae": None, "rmse": None,
-                "correlation": None, "tracking_error": None, "mape": None}
+                "correlation": None, "direction_agreement_pct": None,
+                "tracking_error": None}
     err = g["apx_mom"] - g["off_mom"]
     corr = float(g["apx_mom"].corr(g["off_mom"])) if len(g) >= 3 else None
-    mape = None
-    if (g["off_mom"].abs() > 1e-6).any():
-        mape = float(np.mean(np.abs(err / g["off_mom"].replace(0, np.nan)))) * 100
+    # MAPE is deliberately absent: month-on-month changes sit near zero, so a
+    # percentage error explodes (it once printed 1,372%) without meaning anything.
+    both = g[(g["apx_mom"] != 0) & (g["off_mom"] != 0)]
+    direction = (float(100 * (np.sign(both["apx_mom"]) == np.sign(both["off_mom"])).mean())
+                 if len(both) else None)
     return {
         "n_months": int(len(m)),
         "n_growth_points": int(len(g)),
         "mae": round(float(np.mean(np.abs(err))), 4),
         "rmse": round(float(np.sqrt(np.mean(err ** 2))), 4),
-        "mape": round(mape, 4) if mape is not None and np.isfinite(mape) else None,
         "correlation": round(corr, 4) if corr is not None and np.isfinite(corr) else None,
+        "direction_agreement_pct": round(direction, 1) if direction is not None else None,
         "tracking_error": round(float(np.std(err, ddof=1)), 4) if len(g) > 1 else None,
         "method": "MoM percent-change comparison after monthly mean of the daily airis index. "
-                  "Official monthly is a step/hold reference, not daily observations.",
+                  "Official monthly is a step/hold reference, not daily observations. "
+                  "Meaningful only on real observations.",
     }
 
 

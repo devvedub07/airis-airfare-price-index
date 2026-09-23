@@ -1,0 +1,3 @@
+route_code,weight,origin_city,destination_city,version,note
+DEL-BOM,0.118,Delhi,Mumbai,PSD-2026-01,Replace these rows with the basket PSD issues
+DEL-BLR,0.101,Delhi,Bengaluru,PSD-2026-01,

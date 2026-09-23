@@ -26,12 +26,14 @@ engine recovers it - that is a genuine validation strategy, not a shortcut.
 from __future__ import annotations
 
 import math
+import zlib
 from datetime import date, timedelta
 from typing import List
 
 import numpy as np
 
-from ..config import BOOKING_WINDOWS, ROUTES, SEED, SOURCES
+from ..config import (BOOKING_WINDOWS, GST_ON_AIRFARE, OTA_CONVENIENCE_FEE,
+                      ROUTES, SEED, SOURCES)
 from .base import FareSource, RawQuote
 
 _ROUTE_MAP = {r[0]: r for r in ROUTES}
@@ -43,7 +45,7 @@ AIRLINES = ["IndiGo", "Air India", "Akasa Air", "SpiceJet", "Air India Express"]
 # Narrative shocks the demo can point at on the chart.
 EVENTS = [
     # (start_offset_days, duration_days, multiplier, label)
-    (past := 150, 45, 1.11, "ATF price spike"),
+    (150, 45, 1.11, "ATF price spike"),
     (255, 30, 1.16, "Festive-season demand peak (Diwali)"),
     (330, 25, 1.09, "Capacity withdrawal by a carrier"),
 ]
@@ -59,7 +61,9 @@ class SyntheticSource(FareSource):
         self.code = source_code
         self.kind = source_kind
         self.origin_day = origin_day
-        self.rng = np.random.default_rng(SEED + hash(source_code) % 10_000)
+        # crc32, not hash(): str hashing is randomised per process, which
+        # made 'seeded' runs irreproducible.
+        self.rng = np.random.default_rng(SEED + zlib.crc32(source_code.encode()) % 10_000)
 
     # -- structural terms ------------------------------------------------
     @staticmethod
@@ -81,7 +85,8 @@ class SyntheticSource(FareSource):
         return {0: 1.02, 1: 0.95, 2: 0.94, 3: 0.99,
                 4: 1.09, 5: 1.01, 6: 1.08}[d.weekday()]
 
-    def _event(self, t: int) -> float:
+    @staticmethod
+    def _event(t: int) -> float:
         m = 1.0
         for start, dur, mult, _ in EVENTS:
             if start <= t < start + dur:
@@ -90,6 +95,47 @@ class SyntheticSource(FareSource):
                 m *= 1.0 + (mult - 1.0) * math.sin(math.pi * phase)
         return m
 
+    @classmethod
+    def structural_level(cls, route_code: str, booking_window: str,
+                         t: int, departure_date: date) -> float:
+        """The noise-free, source-neutral price the index is trying to recover.
+
+        Everything a real index should see (booking curve, trend, season, day
+        of week, scripted shocks) and nothing it should filter out (source
+        bias, flash sales, inventory noise, connection and red-eye mix).
+        """
+        base_fare = _ROUTE_MAP[route_code][6]
+        return (base_fare
+                * _WINDOW_SURCHARGE[booking_window]
+                * cls._trend(t)
+                * cls._seasonality(departure_date)
+                * cls._dow(departure_date)
+                * cls._event(t))
+
+    def _split_components(self, route_code: str, total: float):
+        """Simulated fare components. Only ever applied to CONTROLLED quotes;
+        real sources are never given components they did not publish.
+
+        total = base + taxes + udf + convenience
+        taxes = GST on base + a fixed airport / passenger-service charge
+        udf   = per-route user-development fee (fixed by route)
+        conv  = OTA convenience fee; airlines selling direct charge none
+        """
+        udf = 150.0 + 50.0 * (zlib.crc32(route_code.encode()) % 10)
+        if self.kind == "OTA":
+            lo, hi = OTA_CONVENIENCE_FEE
+            conv = float(round(self.rng.uniform(lo, hi)))
+        else:
+            conv = 0.0
+        psf = 150.0
+        base = (total - conv - udf - psf) / (1.0 + GST_ON_AIRFARE)
+        if base < 0.35 * total:
+            return None
+        base = round(base, 2)
+        taxes = round(total - base - udf - conv, 2)
+        return {"base_fare": base, "taxes": taxes, "udf_fee": udf,
+                "convenience_fee": conv}
+
     # -- adapter interface -----------------------------------------------
     def fetch(self, route_code, origin, destination, collection_date,
               departure_date, booking_window, days_ahead) -> List[RawQuote]:
@@ -97,13 +143,8 @@ class SyntheticSource(FareSource):
         base_fare, volatility = route[6], route[7]
         t = (collection_date - self.origin_day).days
 
-        level = (base_fare
-                 * _WINDOW_SURCHARGE[booking_window]
-                 * self._trend(t)
-                 * self._seasonality(departure_date)
-                 * self._dow(departure_date)
-                 * _SOURCE_BIAS.get(self.code, 1.0)
-                 * self._event(t))
+        level = (self.structural_level(route_code, booking_window, t, departure_date)
+                 * _SOURCE_BIAS.get(self.code, 1.0))
 
         # Flash sale: OTAs run them ~4% of days, worth 8-22% off.
         if self.rng.random() < 0.04:
@@ -122,6 +163,9 @@ class SyntheticSource(FareSource):
             hour = int(self.rng.integers(5, 23))
             if hour < 7 or hour > 21:
                 fare *= 0.93            # red-eye discount
+            total = round(float(fare), 0)
+            parts = self._split_components(route_code, total) or {}
+            airline = str(self.rng.choice(AIRLINES))
             quotes.append(RawQuote(
                 route_code=route_code,
                 collection_date=collection_date,
@@ -130,12 +174,15 @@ class SyntheticSource(FareSource):
                 days_ahead=days_ahead,
                 source_code=self.code,
                 source_kind=self.kind,
-                fare=round(float(fare), 0),
-                base_fare=None,
-                taxes=None,
+                fare=total,
+                base_fare=parts.get("base_fare"),
+                taxes=parts.get("taxes"),
+                udf_fee=parts.get("udf_fee"),
+                convenience_fee=parts.get("convenience_fee"),
                 stops=stops,
                 depart_hour=hour,
-                airline=str(self.rng.choice(AIRLINES)),
+                airline=airline,
+                flight_number=f"{airline[:2].upper()}{int(self.rng.integers(100, 999))}",
                 data_mode="CONTROLLED",
                 availability="AVAILABLE",
                 source_type="SIMULATOR",
