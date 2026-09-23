@@ -1,0 +1,6 @@
+# Snapshot of https://www.akasaair.com/robots.txt
+# Retrieved 2026-09-16 for SIH26056. Live fetch is tried first.
+# Used only when the live file is unread. Empty Disallow means allow.
+User-Agent: *
+Sitemap: https://www.akasaair.com/sitemap.xml
+Sitemap: https://www.akasaair.com/book-flight-tickets/sitemap_index.xml

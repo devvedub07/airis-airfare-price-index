@@ -3,6 +3,7 @@ import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
 } from "recharts";
 import { api } from "../api.js";
+import { PageError } from "../components/PageState.jsx";
 
 const PALETTE = ["#12181f", "#d98a2b", "#3b5b73", "#7a5c8a", "#3f7a5d", "#b5493a"];
 
@@ -12,13 +13,14 @@ function fmtDate(d) {
 
 export default function RoutesPage() {
   const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
   const [selected, setSelected] = useState([]);
 
   useEffect(() => {
     api.routes(120).then((d) => {
       setData(d);
       setSelected(d.routes.slice(0, 5).map((r) => r.route_code));
-    });
+    }).catch((e) => setError(e.message));
   }, []);
 
   const chartData = useMemo(() => {
@@ -51,7 +53,10 @@ export default function RoutesPage() {
     return [Math.floor(min - pad), Math.ceil(max + pad)];
   }, [chartData, selected]);
 
-  if (!data) return <div className="state-msg">Loading route basket…</div>;
+  if (error) {
+    return <PageError eyebrow="airis · Route basket" title="16-route domestic basket" error={error} />;
+  }
+  if (!data) return <div className="state-msg" role="status">Loading route basket…</div>;
 
   const maxWeight = Math.max(...data.routes.map((r) => r.weight || 0));
 
@@ -95,7 +100,8 @@ export default function RoutesPage() {
               <th>Route</th>
               <th>Passenger weight</th>
               <th>Latest index</th>
-              <th>Change (120d)</th>
+                  <th>Change (120d)</th>
+                  <th>Why in basket</th>
             </tr>
           </thead>
           <tbody>
@@ -126,6 +132,9 @@ export default function RoutesPage() {
                   <td className="num">{r.latest_index?.toFixed(1)}</td>
                   <td className="num" style={{ color: r.change_pct >= 0 ? "var(--negative)" : "var(--positive)" }}>
                     {r.change_pct >= 0 ? "+" : ""}{r.change_pct?.toFixed(2)}%
+                  </td>
+                  <td className="wrap" style={{ maxWidth: 280, fontSize: 12, color: "var(--ink-500)" }}>
+                    {r.inclusion_reason || "—"}
                   </td>
                 </tr>
               );

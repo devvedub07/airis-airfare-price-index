@@ -5,13 +5,19 @@ import RoutesPage from "./pages/RoutesPage.jsx";
 import Alerts from "./pages/Alerts.jsx";
 import Quality from "./pages/Quality.jsx";
 import Methodology from "./pages/Methodology.jsx";
+import Sources from "./pages/Sources.jsx";
+import Validation from "./pages/Validation.jsx";
+import Diagnostics from "./pages/Diagnostics.jsx";
 
 const NAV = [
   { to: "/", idx: "01", label: "Overview", end: true },
-  { to: "/routes", idx: "02", label: "Route basket" },
-  { to: "/alerts", idx: "03", label: "Surge alerts" },
-  { to: "/quality", idx: "04", label: "Data quality" },
-  { to: "/methodology", idx: "05", label: "Methodology" },
+  { to: "/diagnostics", idx: "02", label: "Elasticity" },
+  { to: "/sources", idx: "03", label: "Sources" },
+  { to: "/validation", idx: "04", label: "Validation" },
+  { to: "/routes", idx: "05", label: "Route basket" },
+  { to: "/alerts", idx: "06", label: "Surge alerts" },
+  { to: "/quality", idx: "07", label: "Data quality" },
+  { to: "/methodology", idx: "08", label: "Methodology" },
 ];
 
 export default function App() {
@@ -21,8 +27,7 @@ export default function App() {
         <div>
           <div className="rail-brand">airis</div>
           <div className="rail-subbrand">
-            Real-Time Airfare Price Index for India — SIH26056 prototype, for
-            augmentation of the CPI Transport &amp; Communication sub-group
+            Measurement layer for SIH26056 — airfare observations to official CPI, not a travel app
           </div>
         </div>
         <nav className="rail-nav">
@@ -40,14 +45,17 @@ export default function App() {
         </nav>
         <div className="rail-foot">
           <span className="pulse-dot" />
-          Synthetic demo pipeline &middot; 16-route basket &middot; 8 sources
+          Jury path: Overview → Elasticity → Sources → Validation
           <br />
-          Built for Smart India Hackathon 2026
+          SIH 2026 · MoSPI DIID
         </div>
       </aside>
       <main className="content">
         <Routes>
           <Route path="/" element={<Overview />} />
+          <Route path="/diagnostics" element={<Diagnostics />} />
+          <Route path="/sources" element={<Sources />} />
+          <Route path="/validation" element={<Validation />} />
           <Route path="/routes" element={<RoutesPage />} />
           <Route path="/alerts" element={<Alerts />} />
           <Route path="/quality" element={<Quality />} />

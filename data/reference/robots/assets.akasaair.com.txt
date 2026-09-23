@@ -1,0 +1,4 @@
+# Live https://assets.akasaair.com/robots.txt returned HTTP 403 on 2026-09-16
+# (empty/unreadable). Used only when live robots cannot be read.
+# No Disallow was published. Honour a live Disallow if one appears later.
+User-Agent: *

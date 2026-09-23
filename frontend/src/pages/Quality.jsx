@@ -1,14 +1,19 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { PageError } from "../components/PageState.jsx";
 
 export default function Quality() {
   const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    api.quality(30).then(setData);
+    api.quality(30).then(setData).catch((e) => setError(e.message));
   }, []);
 
-  if (!data) return <div className="state-msg">Loading data-quality report…</div>;
+  if (error) {
+    return <PageError eyebrow="airis · Pipeline integrity" title="Data quality report" error={error} />;
+  }
+  if (!data) return <div className="state-msg" role="status">Loading data-quality report…</div>;
 
   const { summary, by_source, recent_runs } = data;
   const reasonEntries = Object.entries(summary.by_reason || {});
@@ -67,13 +72,14 @@ export default function Quality() {
         <div className="panel-title">Recent collection runs</div>
         <table className="data">
           <thead>
-            <tr><th>Run</th><th>Mode</th><th>Started</th><th>Collected</th><th>Rejected</th><th>Status</th></tr>
+            <tr><th>Run</th><th>Mode</th><th>Data mode</th><th>Started</th><th>Collected</th><th>Rejected</th><th>Status</th></tr>
           </thead>
           <tbody>
             {recent_runs.map((r) => (
               <tr key={r.id}>
                 <td className="num">#{r.id}</td>
                 <td><span className="route-code">{r.mode}</span></td>
+                <td><span className="route-code">{r.data_mode || "—"}</span></td>
                 <td style={{ color: "var(--ink-500)" }}>{r.started_at ? new Date(r.started_at).toLocaleString("en-IN") : "—"}</td>
                 <td className="num">{r.collected?.toLocaleString?.("en-IN") ?? "—"}</td>
                 <td className="num">{r.rejected?.toLocaleString?.("en-IN") ?? "—"}</td>

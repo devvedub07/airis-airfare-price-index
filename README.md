@@ -1,4 +1,4 @@
-# APIX — Real-Time Airfare Price Index for India
+# airis — Real-Time Airfare Price Index for India
 
 **A daily, statistically defensible price index for Indian domestic airfare — built to augment MoSPI's Consumer Price Index, which currently prices airfare too infrequently to capture its real volatility.**
 
@@ -12,12 +12,7 @@
 
 > Problem statement **SIH26056** · Ministry of Statistics and Programme Implementation · Travel &amp; Tourism
 
-<!--
-  TODO: add a screenshot. Run the app, capture the Overview page, save it to
-  docs/screenshot.png, then uncomment the line below.
-
-![APIX dashboard](docs/screenshot.png)
--->
+![airis dashboard](docs/screenshot.png)
 
 ---
 
@@ -25,7 +20,7 @@
 
 Airfare is one of the most volatile items in the CPI basket. It is also one of the most sparsely measured: prices are collected infrequently and published with a lag, so a fare spike during a festival season or a fuel shock is smoothed away long before it reaches a published number.
 
-APIX collects fares from airline and OTA portals **every day**, across a stratified sample of routes and booking windows, and turns them into an index number — not an average.
+airis collects fares from airline and OTA portals **every day**, across a stratified sample of routes and booking windows, and turns them into an index number — not an average.
 
 ## Why a naive average does not work
 
@@ -251,7 +246,7 @@ Relevant because the intended operator is a government statistical agency:
 
 Stated plainly, because an official statistic is judged on what it admits:
 
-- **Weights are illustrative.** Route weights are modelled on publicly reported DGCA domestic traffic patterns; booking-window weights on typical booking-behaviour shares. Production replaces both with the official DGCA monthly passenger-carried tables. Every weight lives in `backend/config.py`.
+- **Route weights are the mean of 24 published DGCA city-pair months** (August 2024–July 2026). A route-month that DGCA did not publish is left out, and the basket is renormalised. Booking-window weights remain illustrative.
 - **The CPI airfare weight (0.15%) is a placeholder** and is configurable, so MoSPI can plug in the official basket weight.
 - **Seasonal adjustment is classical decomposition**, not X-13ARIMA-SEATS. At 395 days of history the heavier method is not honest; the interface is where it drops in.
 - **The nowcast is Holt's linear smoothing**, published as indicative only. For an official statistic, a method a statistician can audit line by line beats a black box.

@@ -1,0 +1,13 @@
+# Snapshot of https://www.goindigo.in/robots.txt
+# Retrieved 2026-09-16 for SIH26056. Live fetch is tried first.
+# This copy is used only when the live file is unread (timeout/401/403).
+# It is not a bypass: /booking is not Disallow in the published file.
+User-Agent: *
+Disallow: /search.html
+Disallow: /errors
+Disallow: /offers.html
+Disallow: /etc/tags/*
+Disallow: /content/dam/goindigo/investor-relations/restricted/*
+Disallow: /content/indigo/sme/*
+Disallow: /6e-explorer/config-forum/
+Disallow: /content/dam/goindigo/

@@ -122,7 +122,6 @@ class SyntheticSource(FareSource):
             hour = int(self.rng.integers(5, 23))
             if hour < 7 or hour > 21:
                 fare *= 0.93            # red-eye discount
-            taxes = fare * 0.18
             quotes.append(RawQuote(
                 route_code=route_code,
                 collection_date=collection_date,
@@ -132,17 +131,33 @@ class SyntheticSource(FareSource):
                 source_code=self.code,
                 source_kind=self.kind,
                 fare=round(float(fare), 0),
-                base_fare=round(float(fare - taxes), 0),
-                taxes=round(float(taxes), 0),
+                base_fare=None,
+                taxes=None,
                 stops=stops,
                 depart_hour=hour,
                 airline=str(self.rng.choice(AIRLINES)),
+                data_mode="CONTROLLED",
+                availability="AVAILABLE",
+                source_type="SIMULATOR",
             ))
 
-        # 1.5% of scrapes fail outright (bot wall, timeout) - realistic, and
-        # it lets us demonstrate the missing-data imputation path.
         if self.rng.random() < 0.015:
             return []
+        if self.rng.random() < 0.02:
+            return [RawQuote(
+                route_code=route_code,
+                collection_date=collection_date,
+                departure_date=departure_date,
+                booking_window=booking_window,
+                days_ahead=days_ahead,
+                source_code=self.code,
+                source_kind=self.kind,
+                fare=None,
+                availability="SOLD_OUT",
+                collection_status="SOLD_OUT",
+                data_mode="CONTROLLED",
+                source_type="SIMULATOR",
+            )]
         return quotes
 
 

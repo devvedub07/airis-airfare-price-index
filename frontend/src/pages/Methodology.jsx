@@ -3,15 +3,16 @@ import { api } from "../api.js";
 
 export default function Methodology() {
   const [meta, setMeta] = useState(null);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    api.meta().then(setMeta);
+    api.meta().then(setMeta).catch((e) => setError(e.message));
   }, []);
 
   return (
     <>
       <div className="page-head">
-        <div className="page-eyebrow">APIX &middot; How the number is built</div>
+        <div className="page-eyebrow">airis · How the number is built</div>
         <h1 className="page-title">Methodology</h1>
         <p className="page-dek">
           An airfare is a price surface, not a price. This is the four-stage
@@ -27,11 +28,9 @@ export default function Methodology() {
           <div>
             <h4>Collect</h4>
             <p>
-              Adapter-pattern scrapers query each source for every (route × booking
-              window) cell daily: 1, 7, 15, 30 and 60 days before departure, economy
-              cabin. Static-HTML pages use httpx + BeautifulSoup; JS-rendered SPA
-              portals use a headless-browser adapter. robots.txt is checked before
-              the first request to a host, and requests are rate-limited with jitter.
+              Adapter-pattern collectors query each permitted source for every (route × booking
+              window) cell: T+1, T+7, T+15, T+30 and T+45, economy cabin. robots.txt is checked
+              first and fails closed. CAPTCHA/401/429 are classified and logged — never bypassed.
             </p>
           </div>
         </div>
@@ -95,6 +94,16 @@ national_idx =       Σ w_route  · route_index        / Σ w_route   (renormali
         </div>
       </div>
 
+      {error && (
+        <div className="panel" role="alert">
+          <div className="state-msg">
+            Live weights and the source list could not be loaded. The method above still stands.
+            <br />
+            <span className="state-error">{error}</span>
+          </div>
+        </div>
+      )}
+
       {meta && (
         <div className="grid-2">
           <div className="panel">
@@ -116,7 +125,7 @@ national_idx =       Σ w_route  · route_index        / Σ w_route   (renormali
           </div>
           <div className="panel">
             <div className="panel-title">Data sources</div>
-            <p className="panel-note">4 OTAs + 4 airline portals, so no single seller's pricing quirks dominate.</p>
+            <p className="panel-note">Named SIH26056 airlines and OTAs plus official MoSPI/DGCA adapters. Health is independent of the index.</p>
             <table className="data">
               <thead><tr><th>Source</th><th>Kind</th></tr></thead>
               <tbody>
@@ -135,12 +144,12 @@ national_idx =       Σ w_route  · route_index        / Σ w_route   (renormali
       <div className="panel">
         <div className="panel-title">Why this survives the four failure modes of naive scraping</div>
         <table className="data">
-          <thead><tr><th>Failure mode</th><th>What breaks a naive average</th><th>How APIX handles it</th></tr></thead>
+          <thead><tr><th>Failure mode</th><th>What breaks a naive average</th><th>How airis handles it</th></tr></thead>
           <tbody>
             <tr>
               <td>Price surface, not a price</td>
-              <td>Mixing a 1-day and a 60-day fare measures the scraping calendar</td>
-              <td>Elementary cells are defined per booking window; windows recombined with fixed weights</td>
+              <td>Mixing a 1-day and a 45-day fare measures the scraping calendar</td>
+              <td>Elementary cells are defined per booking window (T+1 … T+45); windows recombined with fixed weights</td>
             </tr>
             <tr>
               <td>Skewed, heavy-tailed fares</td>
@@ -159,6 +168,18 @@ national_idx =       Σ w_route  · route_index        / Σ w_route   (renormali
             </tr>
           </tbody>
         </table>
+      </div>
+
+      <div className="panel">
+        <div className="panel-title">How to read the bulletin</div>
+        <ol className="ppt-notes">
+          <li>CPI airfare is manual and lagged; airis measures the online price surface.</li>
+          <li>The number is a Jevons cell aggregate, weighted by DGCA passenger shares and renormalised for coverage.</li>
+          <li>T+1 and T+45 are different products, shown on the elasticity page.</li>
+          <li>A blocked source is published as blocked. The index still publishes.</li>
+          <li>Validation compares the daily historical index with the MoSPI monthly series held as a step.</li>
+          <li>The data-mode banner keeps the controlled harness, historical backtest, and live quotes separate.</li>
+        </ol>
       </div>
     </>
   );

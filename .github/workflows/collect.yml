@@ -1,0 +1,22 @@
+name: Daily polite collect
+
+# One scheduled cell. Failures are expected (WAF/ToS) and must fail loudly in logs.
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: One polite Akasa/tariff cell
+        run: python -m backend.jobs.daily
+        continue-on-error: true

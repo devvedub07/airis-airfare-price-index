@@ -47,19 +47,27 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     df["is_valid"] = True
     df["reject_reason"] = None
+    if "availability" not in df.columns:
+        df["availability"] = "AVAILABLE"
 
-    # 1 + 2: plausibility band
-    band = (df["fare"] < MIN_VALID_FARE) | (df["fare"] > MAX_VALID_FARE)
+    sold = df["availability"].isin(["SOLD_OUT", "CANCELLED", "UNAVAILABLE"]) | df["fare"].isna()
+    df.loc[sold, ["is_valid", "reject_reason"]] = [False, "sold_out"]
+    zero_sold = df["availability"].eq("SOLD_OUT") & df["fare"].notna() & (df["fare"] == 0)
+    df.loc[zero_sold, "is_valid"] = False
+    df.loc[zero_sold, "reject_reason"] = "sold_out"
+    df.loc[zero_sold, "fare"] = np.nan
+
+    priced = df["is_valid"] & df["fare"].notna()
+    band = priced & ((df["fare"] < MIN_VALID_FARE) | (df["fare"] > MAX_VALID_FARE))
     df.loc[band, ["is_valid", "reject_reason"]] = [False, "out_of_band"]
 
-    # 4: duplicates within a source
     dupe_keys = ["source_code", "route_code", "departure_date", "fare"]
+    priced_valid = df["is_valid"] & df["fare"].notna()
     dupes = df.duplicated(subset=dupe_keys, keep="first")
-    df.loc[dupes & df["is_valid"], ["is_valid", "reject_reason"]] = [False, "duplicate"]
+    df.loc[dupes & priced_valid, ["is_valid", "reject_reason"]] = [False, "duplicate"]
 
-    # 3: MAD outliers inside each elementary cell
     cell = ["collection_date", "route_code", "booking_window"]
-    live = df["is_valid"]
+    live = df["is_valid"] & df["fare"].notna()
     if live.any():
         def flag(g):
             if len(g) < 4:

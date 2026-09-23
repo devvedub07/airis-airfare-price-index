@@ -4,6 +4,8 @@ import {
   Tooltip, Legend, ReferenceLine,
 } from "recharts";
 import { api } from "../api.js";
+import DataModeBanner from "../components/DataModeBanner.jsx";
+import { PageError } from "../components/PageState.jsx";
 
 function fmtDate(d) {
   return new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "2-digit" });
@@ -28,8 +30,8 @@ export default function Overview() {
     api.national(395).then(setData).catch((e) => setError(e.message));
   }, []);
 
-  if (error) return <ErrorState error={error} />;
-  if (!data) return <div className="state-msg">Loading national index…</div>;
+  if (error) return <PageError eyebrow="airis · National headline" title="Airfare Price Index" error={error} />;
+  if (!data) return <div className="state-msg" role="status">Loading national index…</div>;
 
   const merged = data.series.map((s) => ({
     date: s.date,
@@ -55,6 +57,7 @@ export default function Overview() {
   return (
     <>
       <PageHead />
+      <DataModeBanner />
 
       <div className="panel">
         <div className="hero-row">
@@ -66,7 +69,7 @@ export default function Overview() {
             <ChangeChip value={data.latest.mom_pct} label="MoM" />
             <ChangeChip value={data.latest.yoy_pct} label="YoY" />
             <span className="chip">
-              {data.latest.coverage_pct?.toFixed(0)}% basket coverage &middot; {fmtDate(data.latest.date)}
+              {data.latest.coverage_pct?.toFixed(0)}% basket coverage · {fmtDate(data.latest.date)} · {data.latest.data_mode}
             </span>
           </div>
         </div>
@@ -111,6 +114,25 @@ export default function Overview() {
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+
+      {data.contributions?.length > 0 && (
+        <div className="panel">
+          <div className="panel-title">Why the national number moved (latest day)</div>
+          <p className="panel-note">Weighted route contributions to the day-on-day national change. This is explainability, not a black-box average.</p>
+          <table className="data">
+            <thead><tr><th>Route</th><th>Weight</th><th>Contribution</th></tr></thead>
+            <tbody>
+              {data.contributions.map((c) => (
+                <tr key={c.route_code}>
+                  <td><code>{c.route_code}</code> {c.label}</td>
+                  <td className="num">{(c.weight * 100).toFixed(1)}%</td>
+                  <td className="num">{c.contribution >= 0 ? "+" : ""}{c.contribution.toFixed(3)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <div className="grid-2">
         <div className="panel">
@@ -165,25 +187,11 @@ function PageHead() {
       <div className="page-eyebrow">airis &middot; National headline</div>
       <h1 className="page-title">Airfare Price Index</h1>
       <p className="page-dek">
-        A passenger-weighted, geometric-mean price index built from continuous
-        scraping of 8 airline and OTA portals across a 16-route domestic basket —
-        designed to augment MoSPI's Consumer Price Index at daily, not monthly, frequency.
+        Daily airfare index for SIH26056. CPI airfare is lagged; this series is a
+        price surface with coverage, not a mean. The headline chart is the CONTROLLED
+        methodology harness. Open Validation for the historical backtest against MoSPI.
       </p>
     </div>
   );
 }
 
-function ErrorState({ error }) {
-  return (
-    <>
-      <PageHead />
-      <div className="panel">
-        <div className="state-msg">
-          Could not load the index — is the backend running and has <code>python -m backend.seed</code> been run?
-          <br />
-          <span style={{ color: "var(--negative)" }}>{error}</span>
-        </div>
-      </div>
-    </>
-  );
-}

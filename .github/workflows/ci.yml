@@ -23,7 +23,10 @@ jobs:
 
       - name: Import check
         run: |
-          python -c "import backend.config, backend.db, backend.cleaning, backend.index_engine, backend.main; print('imports ok')"
+          python -c "import backend.config, backend.db, backend.cleaning, backend.index_engine, backend.main, backend.sources.classifier, backend.sources.fare_parts, backend.validation.metrics; print('imports ok')"
+
+      - name: Pytest
+        run: pytest -q
 
       - name: Run the pipeline on a short history
         run: |

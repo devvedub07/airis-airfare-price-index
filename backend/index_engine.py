@@ -55,6 +55,12 @@ WINDOW_WEIGHTS = {w[0]: w[2] for w in BOOKING_WINDOWS}
 ROUTE_WEIGHTS = {r[0]: r[5] for r in ROUTES}
 
 
+def set_route_weights(weights: dict) -> None:
+    """Replace Laspeyres route weights after a DGCA basket load."""
+    global ROUTE_WEIGHTS
+    ROUTE_WEIGHTS = dict(weights)
+
+
 # ---------------------------------------------------------------------
 # TIER 1
 # ---------------------------------------------------------------------
@@ -66,8 +72,8 @@ def geometric_mean(x: pd.Series) -> float:
     off) but a 25% higher arithmetic mean. Why not the median? The geometric
     mean uses every observation, so it is far less jumpy on the small samples
     a single route-day gives us."""
-    v = x.to_numpy(dtype=float)
-    v = v[v > 0]
+    v = pd.to_numeric(x, errors="coerce").to_numpy(dtype=float)
+    v = v[np.isfinite(v) & (v > 0)]
     if v.size == 0:
         return np.nan
     return float(np.exp(np.mean(np.log(v))))
@@ -75,7 +81,9 @@ def geometric_mean(x: pd.Series) -> float:
 
 def elementary_cells(df: pd.DataFrame) -> pd.DataFrame:
     """Collapse individual quotes into one price per elementary cell."""
-    valid = df[df["is_valid"]] if "is_valid" in df.columns else df
+    valid = df[df["is_valid"]].copy() if "is_valid" in df.columns else df.copy()
+    if "fare" in valid.columns:
+        valid = valid[valid["fare"].notna()].copy()
     cells = (valid.groupby(["collection_date", "route_code", "booking_window"],
                            observed=True)
                   .agg(cell_price=("fare", geometric_mean),
@@ -277,6 +285,72 @@ def holt_forecast(series: pd.Series, horizon: int = 30,
     return [round(float(level + h * trend), 2) for h in range(1, horizon + 1)]
 
 
+def window_index(rel: pd.DataFrame) -> pd.DataFrame:
+    """Unweighted geometric mean of relatives within a booking window per day."""
+    rel = rel.copy()
+    g = rel.groupby(["collection_date", "booking_window"], observed=True)
+    out = g.apply(
+        lambda d: pd.Series({
+            "index_value": INDEX_BASE * geometric_mean(d["relative"]),
+            "n_quotes": int(d["n"].sum()),
+            "coverage_pct": 100.0 * d["route_code"].nunique() / max(len(ROUTE_WEIGHTS), 1),
+        }),
+        include_groups=False,
+    ).reset_index()
+    return out
+
+
+def day_contributions(routes_df: pd.DataFrame) -> pd.DataFrame:
+    """Weighted contribution of each route to the national day-on-day move."""
+    d = routes_df.copy().sort_values(["route_code", "collection_date"])
+    d["w"] = d["route_code"].map(ROUTE_WEIGHTS).astype(float)
+    d["prev"] = d.groupby("route_code")["index_value"].shift(1)
+    d["delta"] = d["index_value"] - d["prev"]
+    rows = []
+    for dt, g in d.dropna(subset=["prev"]).groupby("collection_date"):
+        wsum = g["w"].sum() or 1.0
+        nat_delta = float(np.sum(g["w"] * g["delta"]) / wsum)
+        for _, r in g.iterrows():
+            rows.append({
+                "collection_date": dt,
+                "route_code": r["route_code"],
+                "contribution": float(r["w"] / wsum * r["delta"]),
+                "national_delta": nat_delta,
+                "weight": float(r["w"]),
+            })
+    return pd.DataFrame(rows)
+
+
+def weekly_index(nat: pd.DataFrame) -> pd.DataFrame:
+    d = nat.copy()
+    d["collection_date"] = pd.to_datetime(d["collection_date"])
+    d["week"] = d["collection_date"].dt.to_period("W-MON").dt.start_time
+    out = d.groupby("week", as_index=False).agg(
+        index_value=("index_value", "mean"),
+        n_quotes=("n_quotes", "sum"),
+        coverage_pct=("coverage_pct", "mean"),
+    )
+    out = out.rename(columns={"week": "collection_date"})
+    out["collection_date"] = out["collection_date"].dt.date
+    return out
+
+
+def monthly_index(nat: pd.DataFrame) -> pd.DataFrame:
+    d = nat.copy()
+    d["collection_date"] = pd.to_datetime(d["collection_date"])
+    d["month"] = d["collection_date"].dt.to_period("M").dt.to_timestamp()
+    out = d.groupby("month", as_index=False).agg(
+        index_value=("index_value", "mean"),
+        n_quotes=("n_quotes", "sum"),
+        coverage_pct=("coverage_pct", "mean"),
+        mom_pct=("mom_pct", "last"),
+        yoy_pct=("yoy_pct", "last"),
+    )
+    out = out.rename(columns={"month": "collection_date"})
+    out["collection_date"] = out["collection_date"].dt.date
+    return out
+
+
 # ---------------------------------------------------------------------
 # ORCHESTRATOR
 # ---------------------------------------------------------------------
@@ -299,11 +373,17 @@ def compute_all(quotes: pd.DataFrame,
     nat = national_index(routes_df)
     nat = seasonal_adjust(nat)
     nat = add_growth_rates(nat)
+    windows_df = window_index(rel)
+    contrib = day_contributions(routes_df)
 
     return {
         "cells": cells,
         "relatives": rel,
         "routes": routes_df,
         "national": nat,
+        "windows": windows_df,
+        "weekly": weekly_index(nat),
+        "monthly": monthly_index(nat),
+        "contributions": contrib,
         "base_period": (start, base_end),
     }

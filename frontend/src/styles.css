@@ -61,7 +61,7 @@ button {
 
 .shell {
   display: grid;
-  grid-template-columns: var(--rail-w) 1fr;
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -387,13 +387,18 @@ table.data tr:last-child td { border-bottom: none; }
   padding: 40px 0;
   color: var(--ink-500);
   font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.state-error {
+  color: var(--negative);
 }
 
 /* ---------- Methodology page ------------------------------------------- */
 
 .method-step {
   display: grid;
-  grid-template-columns: 34px 1fr;
+  grid-template-columns: 34px minmax(0, 1fr);
   gap: 14px;
   padding: 18px 0;
   border-bottom: 1px solid var(--paper-50);
@@ -431,6 +436,7 @@ table.data tr:last-child td { border-bottom: none; }
   padding: 10px 14px;
   margin: 10px 0 0;
   color: var(--ink-700);
+  max-width: 100%;
   overflow-x: auto;
   white-space: pre;
 }
@@ -438,14 +444,112 @@ table.data tr:last-child td { border-bottom: none; }
 /* ---------- Responsive ------------------------------------------------ */
 
 @media (max-width: 920px) {
-  .shell { grid-template-columns: 1fr; }
-  .rail { position: relative; height: auto; }
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .rail {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    height: auto;
+    padding: 12px 16px 10px;
+  }
+  .rail-subbrand { display: none; }
+  .rail-brand { font-size: 18px; margin-bottom: 8px; }
+  .rail-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px;
+    overflow: visible;
+  }
+  .rail-link { padding: 6px 8px; font-size: 13px; }
+  .rail-link .idx { display: none; }
+  .rail-foot { display: none; }
   .grid-2, .grid-3 { grid-template-columns: 1fr; }
-  .content { padding: 24px; }
+  .shell, .content, .panel { min-width: 0; }
+  .content { padding: 20px 16px 48px; max-width: 100%; }
   .hero-number { font-size: 48px; }
+  .chip-row { flex-wrap: wrap; }
+  .panel:has(table.data) {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  table.data { min-width: 36rem; }
+  .alert-row { flex-wrap: wrap; gap: 8px; }
 }
 
-/* ---------- Focus visibility -------------------------------------- */
+/* ---------- Data-mode banner / health / heatmap / demo ---------- */
+
+.mode-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  background: var(--paper-50);
+  border: 1px solid var(--paper-line);
+  border-radius: 6px;
+  font-size: 12.5px;
+  color: var(--ink-700);
+}
+
+.mode-pill {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  background: var(--paper-0);
+  border: 1px solid var(--paper-line);
+}
+
+.mode-pill.CONTROLLED { color: var(--slate); }
+.mode-pill.REAL_HISTORICAL { color: var(--positive); }
+.mode-pill.REAL_LIVE { color: var(--marigold); }
+.mode-pill.OFFICIAL { color: var(--ink-900); }
+
+.health {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+.health.AVAILABLE { background: #e4f0e8; color: var(--positive); }
+.health.CAPTCHA_DETECTED, .health.AUTH_REQUIRED, .health.RATE_LIMITED,
+.health.JS_REQUIRED { background: var(--marigold-dim); color: #8a5a15; }
+.health.BLOCKED, .health.SOURCE_ERROR, .health.ROBOTS_DISALLOWED,
+.health.ROBOTS_UNREADABLE, .health.TERMS_RESTRICTED, .health.DISABLED,
+.health.NETWORK_ERROR, .health.PARSING_ERROR { background: #f3e4e1; color: var(--negative); }
+
+.text-btn {
+  background: var(--ink-900);
+  color: var(--paper-0);
+  border: 0;
+  border-radius: 4px;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.text-btn:disabled { opacity: 0.5; }
+
+.stat-value {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 600;
+}
+
+td.wrap { white-space: normal; line-height: 1.4; }
+
+.heatmap { overflow-x: auto; }
+.heatmap-row { display: flex; align-items: center; gap: 3px; margin-bottom: 3px; }
+.heatmap-lab { width: 78px; font-size: 11px; flex-shrink: 0; }
+.heatmap-cell {
+  width: 16px; height: 16px; border-radius: 2px; display: inline-block;
+  background: var(--paper-50);
+}
+.heatmap-cell.lab { width: 16px; font-size: 8px; color: var(--ink-300); background: transparent; }
+
+.ppt-notes { margin: 0; padding-left: 18px; color: var(--ink-700); line-height: 1.65; font-size: 13.5px; }
+
+.rail-nav { overflow-y: auto; }
 
 a:focus-visible, button:focus-visible {
   outline: 2px solid var(--marigold);

@@ -1,4 +1,4 @@
-# APIX — Methodology
+# airis — Methodology
 
 **Construction of a daily airfare price index for India.**
 Problem statement SIH26056 · Ministry of Statistics and Programme Implementation.

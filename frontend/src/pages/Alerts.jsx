@@ -7,9 +7,10 @@ function fmtDate(d) {
 
 export default function Alerts() {
   const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    api.alerts(150).then(setData);
+    api.alerts(150).then(setData).catch((e) => setError(e.message));
   }, []);
 
   return (
@@ -28,7 +29,14 @@ export default function Alerts() {
 
       <div className="panel">
         <div className="panel-title">Recent flagged movements</div>
-        {!data && <div className="state-msg">Loading alerts…</div>}
+        {error && (
+          <div className="state-msg" role="alert">
+            Could not load alerts. The API should be running on port 8833.
+            <br />
+            <span className="state-error">{error}</span>
+          </div>
+        )}
+        {!data && !error && <div className="state-msg" role="status">Loading alerts…</div>}
         {data && data.alerts.length === 0 && (
           <div className="state-msg">No anomalies flagged in the selected window.</div>
         )}
