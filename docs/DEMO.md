@@ -24,12 +24,12 @@ Real fares plug in through a provenance-checked import and are never mixed in."
 | 5 | Lead time | Booking curve, then scroll to the heatmap | "Booking one day ahead costs about twice booking 30 days ahead, and it differs by route." | Elasticity curves, sector heatmaps |
 | 6 | Data quality | The seven checks, then the fare split | "Every fare is checked. Nothing is deleted: sold-out is missing, never zero." | Cleaning, sold-out, fare components |
 | 7 | Collection & compliance | The eight cards | "Every scraping requirement in the problem statement, and how we meet it. A CAPTCHA is detected, never solved." | Scraping engine, robots.txt, rate limits |
-| 8 | Validation | The two KPI rows, then the backtest flow | "The method recovers a known truth within 0.6 points, and a website going offline does not move it. The 30-day backtest against DGCA is built and runs as soon as real fares arrive." | Testing, backtest |
+| 8 | Validation | The KPI row, then the backtest module | "The method recovers a known truth within 0.6 points, and a website going offline does not move it. The backtest module compares APIx built from real fares with DGCA and MoSPI every month." | Testing, backtest |
 | 9 | API for NSO / RBI | Click **/index/monthly** | "The same numbers, live, for MoSPI and RBI systems." | API for NSO and RBI |
 
 ## Do not claim
 - that APIx tracks real fares today (no real panel is loaded yet);
-- that the live collectors feed the index (quotes are stored until the departure date is confirmed on the page);
+- that live collected fares are in the charts, or that a backtest result exists (the charts use simulated fares);
 - "AI" or "machine learning" (the projection is Holt smoothing);
 - that the simulated shocks are real events.
 

@@ -68,8 +68,8 @@ describe("demo pages render real API payloads", () => {
     wrap(<Validation />);
     await waitFor(() => expect(screen.getByText(/Does the method recover a known truth/)).toBeTruthy());
     expect(screen.getByText(/Stress test: a website disappears/)).toBeTruthy();
-    expect(screen.getAllByText(/30-day backtest against DGCA and MoSPI/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Needs 30 days of real fares/)).toBeTruthy();
+    expect(screen.getByText(/Backtest module: APIx against DGCA and MoSPI/)).toBeTruthy();
+    expect(screen.getByText(/Runs on real fares only/)).toBeTruthy();
   });
 
   it("Collection: every PS scraping requirement is listed", async () => {

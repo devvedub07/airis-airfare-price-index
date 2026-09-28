@@ -23,8 +23,8 @@ function status(s) {
 
 // One plain line per source for the table; the full policy note stays in the API.
 const SHORT = {
-  INDIGO: "robots.txt allows the booking page; rendered with Playwright. Indexed once the date is confirmed on the page.",
-  AKASA: "robots.txt allows collection; public fare sheet read. Indexed once the date is confirmed on the page.",
+  INDIGO: "robots.txt allows the booking page; rendered with Playwright. Every quote's departure date is verified on the page before it is indexed.",
+  AKASA: "robots.txt allows collection; public fare sheet and booking page read. Departure dates verified before indexing.",
   AIRINDIA: "Search needs a login session: awaiting a permitted API or data-sharing route.",
   AIRINDIAEX: "robots.txt and terms of service under review.",
   SPICEJET: "robots.txt and terms of service under review.",
@@ -37,20 +37,8 @@ const OTA_NOTE = "Terms restrict automated collection, so fares come through a d
 export default function Sources() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const [live, setLive] = useState(null);
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => { api.sources().then(setData).catch((e) => setError(e.message)); }, []);
-
-  async function tryLive() {
-    setBusy(true);
-    try {
-      setLive(await api.collectLive());
-      setData(await api.sources());
-    } catch (e) {
-      setLive({ health: "NOT RUN", detail: e.response?.data?.detail || e.message, quotes: 0 });
-    } finally { setBusy(false); }
-  }
 
   if (error) return <PageError eyebrow="AIRIS · Collection" title="Collection & compliance" error={error} />;
   if (!data) return <div className="state-msg" role="status">Loading the source registry…</div>;
@@ -106,22 +94,6 @@ export default function Sources() {
         })}
       </div>
 
-      <div className="panel">
-        <div className="panel-title">Try one live collection</div>
-        <p className="panel-note">
-          One polite request to Akasa Air's public fare page for Delhi to Mumbai. Switched off unless the server
-          enables it (<code>AIRIS_ENABLE_LIVE_COLLECT=1</code>). Whatever happens, the result is classified and logged.
-        </p>
-        <button type="button" className="btn dark" onClick={tryLive} disabled={busy}>
-          {busy ? "Requesting…" : "Run one live collection"}
-        </button>
-        {live && (
-          <p className="panel-note" style={{ marginTop: 12, marginBottom: 0 }}>
-            Result: <span className="pill info">{live.health}</span> {live.detail}
-            {live.quotes ? ` · ${live.quotes} fares seen, ${live.date_verified_quotes ?? 0} with a confirmed date` : ""}
-          </p>
-        )}
-      </div>
     </>
   );
 }

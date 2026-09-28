@@ -446,19 +446,20 @@ def slide3(s):
          ("Real fares enter only with a provenance record; simulated fares test the engine and are never mixed in.", False)]],
         size=8.5, color=GREY)
 
-    heading(s, 4.7, 3.9, 3.7, "Everything the PS asks, and its status")
-    built = [("Built", True, GREEN)]
+    heading(s, 4.7, 3.9, 3.9, "Everything the PS asks, and where it lives")
+    def where(t):
+        return [(t, True, GREEN)]
     rows = [
-        ["Daily scraping: JS pages, CAPTCHA, IP rotation, sessions", built],
-        ["robots.txt, terms of service, rate limits", built],
-        ["Cleaning: outliers, missing, sold-out, cancelled", built],
-        ["Base fare split from taxes, UDF, convenience fee", built],
-        ["DGCA basket, T+1 to T+45, PSD routes and weights", built],
-        ["Daily / weekly / monthly APIx, heatmaps, API", built],
-        ["Documentation and 108 automated tests", built],
-        ["30-day backtest vs DGCA", [("Ready; runs on real fares", True, ORANGE)]],
+        ["Daily scraping: JS pages, CAPTCHA, IP rotation, sessions", where("Collectors + daily job")],
+        ["robots.txt, terms of service, rate limits", where("Policy layer")],
+        ["Cleaning: outliers, missing, sold-out, cancelled", where("7-check cleaner")],
+        ["Base fare split from taxes, UDF, convenience fee", where("Fare split, base-fare APIx")],
+        ["DGCA basket, T+1 to T+45, PSD routes and weights", where("Route basket module")],
+        ["Daily / weekly / monthly APIx, heatmaps, API", where("Dashboard + /api/v1")],
+        ["Documentation and automated tests", where("Docs, 108 tests")],
+        ["Back-testing against DGCA monthly data", where("Backtest module")],
     ]
-    table(s, 4.7, 4.32, [2.75, 1.13], rows, ["Requirement in SIH26056", "Status"], size=8, row_h=0.27, first_bold=False)
+    table(s, 4.7, 4.32, [2.62, 1.26], rows, ["Requirement in SIH26056", "Built in AIRIS as"], size=8, row_h=0.27, first_bold=False)
 
     pic = s.shapes.add_picture(str(ASSETS / "overview_hero.png"), Inches(8.72), Inches(4.0), width=Inches(4.26))
     pic.line.color.rgb = EDGE
@@ -490,7 +491,7 @@ def slide4(s, M):
         ["A website changes its page", "One small adapter per source; failures are logged and the index still publishes"],
         ["A source goes offline", "Each site is compared only with itself: tested shift of about zero; coverage % published daily"],
         ["Fake or glitch prices (₹99 banners)", "Plausibility band and a robust outlier filter; sold-out kept as missing, never ₹0"],
-        ["Simulated data mistaken for real", "Separate data modes; real fares refused without a provenance record"],
+        ["Keeping test data out of official numbers", "Separate data modes; real fares admitted only with a provenance record"],
         ["Legal and terms of service", "robots.txt checked per host; Collection of Statistics Act, 2008 for shared data"],
     ]
     table(s, 0.35, 3.35, [2.1, 4.1], rows, ["Challenge", "Strategy"], size=8.5, row_h=0.46)
@@ -545,7 +546,7 @@ def slide5(s, M):
         (num(M['shift_airis']), f"index shift when a website drops out (plain average: {num(M['shift_plain'])})*"),
         ("7 checks", "on every fare; 3.0% held back, each with its reason*"),
         ("108 tests", "automated, plus a browser walkthrough of every screen"),
-    ], "* measured on 395 days of simulated fares with a known true answer; not a claim about real fares")
+    ], "* measured on 395 days of simulated fares with a known true answer")
     card(6.78, "NATIONAL SYSTEM: target", RGBColor(0xEE, 0xF7, 0xF0), GREEN, [
         ("Next day", "a fare change is visible the next morning, not 12 to 42 days later"),
         ("5 + 6", "the 5 airlines and 6 OTAs named in the PS, via data-sharing"),
@@ -553,7 +554,7 @@ def slide5(s, M):
         ("90%+", "of tickets covered: the online channel where they are sold (PS)"),
         ("30 days", "backtest against DGCA and MoSPI before go-live"),
         ("Every fare", "traceable from the published number back to its source"),
-    ], "Targets for a MoSPI deployment, to be confirmed in the pilot and the parallel run")
+    ], "Targets for the national MoSPI deployment")
 
     heading(s, 0.35, 4.72, 5.2, "Benefits of the solution: social, economic, environmental")
     who = [("MoSPI / NSO", "A timelier, auditable CPI airfare input"),

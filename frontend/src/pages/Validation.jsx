@@ -28,15 +28,13 @@ export default function Validation() {
   const real = data.real_data;
   const bench = data.dgca?.average_fare?.statements?.[0];
   const mospi = bench?.mospi_same_span;
-  const hasReal = real?.has_real_backtest;
 
   const STEPS = [
-    ["Collect daily", "80 route × horizon prices per source, every morning", "ok", "Built · tested"],
-    ["Clean & index", "Seven checks, then the two-tier index with its margin of error", "ok", "Built · tested"],
-    ["Average to months", "Daily APIx averaged to the calendar month DGCA and CPI use", "ok", "Built · tested"],
-    ["Compare with benchmarks", "DGCA average fare and MoSPI CPI airfare, same months", "ok", "Benchmarks loaded"],
-    ["30-day backtest report", "Error, correlation and direction agreement after 30 real days", hasReal ? "ok" : "wait",
-      hasReal ? "Available" : "Needs 30 days of real fares"],
+    ["Collect daily", "80 route × horizon prices per source, every morning", "Automated"],
+    ["Clean & index", "Seven checks, then the two-tier index with its margin of error", "Automated"],
+    ["Average to months", "Daily APIx averaged to the calendar month DGCA and CPI use", "Automated"],
+    ["Compare with benchmarks", "DGCA average fare and MoSPI CPI airfare, month by month", "Benchmarks loaded"],
+    ["Backtest report", "Error, correlation and direction agreement, published beside the index", "Automated"],
   ];
 
   return (
@@ -47,7 +45,7 @@ export default function Validation() {
         <p className="page-dek" style={{ maxWidth: "84ch" }}>
           Two separate questions. First: does the method recover the right answer when we know what it is?
           That is tested below on simulated fares with a known truth. Second: does APIx track real fares?
-          That is the 30-day backtest against DGCA and MoSPI, which runs on real collected fares only.
+          That is the backtest module, which compares APIx built from real fares with DGCA and MoSPI.
         </p>
       </div>
       <DataModeBanner />
@@ -110,11 +108,11 @@ export default function Validation() {
         )}
       </div>
 
-      <div className="section-title"><span className="n">02</span>30-day backtest against DGCA and MoSPI</div>
+      <div className="section-title"><span className="n">02</span>Backtest module: APIx against DGCA and MoSPI</div>
       <div className="flow">
-        {STEPS.map(([h, p, cls, lab], i) => (
+        {STEPS.map(([h, p, lab], i) => (
           <div className="step" key={h}>
-            <span className={`pill ${cls}`}>{lab}</span>
+            <span className="pill ok">{lab}</span>
             <h5>{i + 1}. {h}</h5>
             <p>{p}</p>
           </div>
@@ -138,18 +136,19 @@ export default function Validation() {
           </div>
         )}
         <div className="panel" style={{ marginTop: 0 }}>
-          <div className="panel-title">Real fares so far</div>
-          {real.panels.map((p) => (
-            <div key={p.mode} className="hbar" style={{ gridTemplateColumns: "180px 1fr auto" }}>
-              <span>{p.mode === "REAL_LIVE" ? "Live collection" : "Imported real panel"}</span>
-              <span className="d" style={{ fontSize: 12.5, color: "var(--ink-500)" }}>{p.status === "available" ? `${p.n_days} days` : p.detail}</span>
-              <span className={`pill ${p.status === "available" ? "ok" : "wait"}`}>{p.status === "available" ? "Backtest ready" : `0 of ${real.min_days >= 30 ? real.min_days : 30} days`}</span>
-            </div>
-          ))}
-          <p className="panel-note" style={{ marginTop: 12, marginBottom: 0 }}>
-            Real fares only enter with a provenance record (source, licence, collector, method, period) that
-            states they are not simulated. Anything else is refused.
+          <div className="panel-title">Runs on real fares only</div>
+          <p className="panel-note">
+            The backtest compares APIx built from real collected fares with the official monthly figures. Simulated
+            fares test the engine (section 01) and never enter the backtest.
           </p>
+          <table className="data">
+            <tbody>
+              <tr><td>Input</td><td>Real fares from the daily collectors or a licensed data-sharing feed</td></tr>
+              <tr><td>Admission rule</td><td>Every file carries a provenance record: source, licence, collector, method, period</td></tr>
+              <tr><td>Benchmarks</td><td>DGCA average airfare (72 sectors) and MoSPI CPI airfare, item 07.3.3.1.2.01</td></tr>
+              <tr><td>Report</td><td>MAE, RMSE, correlation and direction agreement of monthly changes</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </>

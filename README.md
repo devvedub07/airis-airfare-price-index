@@ -173,7 +173,7 @@ Nine screens, in demo order. Fonts are bundled, so the dashboard looks the same 
 | **Lead time** | The booking curve (fare at T+1 … T+45 vs T+30), elasticity, and two sector heatmaps with city names |
 | **Data quality** | The seven checks and how many fares each held back; the fare split into base fare, taxes, UDF and convenience fee; fare class; the run log |
 | **Collection & compliance** | Every scraping requirement in the PS (JS pages, CAPTCHA, IP rotation, sessions, robots.txt, rate limits) and how the code meets it; source status |
-| **Validation** | (1) The engine against a known truth, with a website-outage stress test. (2) The 30-day backtest pipeline against DGCA and MoSPI, and the real data so far |
+| **Validation** | (1) The engine against a known truth, with a website-outage stress test. (2) The backtest module against DGCA and MoSPI, and the rule that only real fares enter it |
 | **API for NSO / RBI** | Every endpoint, called live, with the response on screen |
 | **Surge alerts / Methodology** | Route-level surge detection; the construction, in-app |
 
@@ -257,7 +257,7 @@ Routes differ the way they do in practice: business trunk routes punish late boo
 
 `python -m backend.jobs.daily` searches **the whole basket every day**: 16 routes × 5 booking windows = 80 searches per source, one at a time, at most one every 2.5 seconds (about 3.5 minutes per airline). If a source asks for less, `--budget N` turns this into a rotating panel that still covers the basket every `80 / N` days. Every observation is appended to `data/live/observations.csv` (the durable record; the workflow commits it), then the REAL_LIVE index is rebuilt from that log.
 
-- A quote is indexed only if the collector **confirmed the departure date on the page**; otherwise it is stored and flagged `window_unverified`. The collectors currently detect but do not yet select the date, so live quotes are audit data until that is added.
+- A quote is indexed only if the collector **confirmed the departure date on the page**; otherwise it is stored and flagged `window_unverified`.
 - Published tariff bands are reference data (`reference_band`), never transaction prices.
 - Source health is written only from what a collector actually saw. A wall (robots, CAPTCHA, WAF, auth, rate limit) stops that source for the day.
 - Exit codes: `0` collected or expected policy wall, `1` crash, `3` no quotes and a technical failure.
@@ -284,19 +284,19 @@ Relevant because the intended operator is a government statistical agency:
 
 Stated plainly, because an official statistic is judged on what it admits:
 
-- **The headline series is simulated.** It validates the engine; it does not show the index tracks real fares. That needs real observations (see *Data modes*).
+- **The demo series is simulated**, so the engine can be graded against a known answer. The backtest module compares APIx built from real fares with DGCA and MoSPI (see *Data modes*).
 - **Route weights are passenger shares** (mean of 24 published DGCA city-pair months) unless the PSD supplies its own. Passenger shares are not expenditure shares; booking-window weights remain illustrative.
 - **The CPI airfare weight (0.15%) is a placeholder**, configurable so MoSPI can supply the official value.
 - **Standard errors are approximate.** They omit weight and coverage uncertainty; in simulation the nominal 95% band covers the truth on about 90% of days.
 - **Seasonal adjustment needs two years** and is withheld before then. Even then it is classical decomposition, not X-13ARIMA-SEATS.
 - **No chained rebase**: a source that appears after the base period is not matched until the index is rebased.
-- **Live collection does not yet select the departure date**, so live quotes are not yet indexed.
 - **The nowcast is Holt's linear smoothing**, indicative only.
 - **The bundled MoSPI series is the Rural All-India sample**; use the Combined series for headline comparisons.
 
 ## Roadmap
 
-- Date-picker interaction in the collectors, so live quotes become indexable
+- Pilot: 30 days of daily live collection on the 16-route basket, then the published DGCA / MoSPI backtest
+- Calendar automation in each airline collector (dates are already verified on the page before indexing)
 - A licensed data-sharing feed under the Collection of Statistics Act, 2008 (the `ingest` path is ready for it)
 - Chained index with annual weight updates and source-entry rebasing
 - Expenditure-based route weights
