@@ -1,20 +1,28 @@
 import React from "react";
 
-const LABELS = {
-  CONTROLLED: "CONTROLLED simulator — validates the engine, not real fares",
-  REAL_HISTORICAL: "REAL_HISTORICAL — real dated panel, loaded with provenance",
-  REAL_LIVE: "REAL_LIVE — quotes the collectors observed; date-verified only",
-  OFFICIAL: "OFFICIAL MoSPI/DGCA reference — not flight quotes",
-  DEMO: "DEMO UI filler",
+/**
+ * One honest line about what the page is showing. Simulated, real and live
+ * series are separate data modes and are never mixed in one chart.
+ */
+const TEXT = {
+  CONTROLLED: (
+    <>
+      <strong>Demo data.</strong> These are simulated fares, used to test the index engine against a known truth.
+      Real fares are loaded separately, with their source recorded, and are never mixed in.
+    </>
+  ),
+  REAL: (
+    <>
+      <strong>Real observations.</strong> Loaded with a provenance record; kept apart from simulated data.
+    </>
+  ),
 };
 
-export default function DataModeBanner({ modes = ["CONTROLLED", "REAL_HISTORICAL", "REAL_LIVE", "OFFICIAL"] }) {
+export default function DataModeBanner({ mode = "CONTROLLED", children }) {
   return (
-    <div className="mode-banner" role="status">
-      <strong>Data modes are never silently mixed.</strong>
-      {modes.map((m) => (
-        <span key={m} className={`mode-pill ${m}`}>{LABELS[m] || m}</span>
-      ))}
+    <div className="notice" role="note">
+      <span className="dot" />
+      <span>{children || TEXT[mode] || TEXT.CONTROLLED}</span>
     </div>
   );
 }

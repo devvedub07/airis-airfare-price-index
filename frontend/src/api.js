@@ -8,10 +8,11 @@ export const api = {
   basket: () => client.get("/basket").then(r => r.data),
   leadTime: (data_mode = "CONTROLLED") =>
     client.get("/lead-time", { params: { data_mode } }).then(r => r.data),
-  weekly: (data_mode = "CONTROLLED") =>
-    client.get("/index/weekly", { params: { data_mode } }).then(r => r.data),
-  monthly: (data_mode = "CONTROLLED") =>
-    client.get("/index/monthly", { params: { data_mode } }).then(r => r.data),
+  weekly: (data_mode = "CONTROLLED", basis = "fare") =>
+    client.get("/index/weekly", { params: { data_mode, basis } }).then(r => r.data),
+  monthly: (data_mode = "CONTROLLED", basis = "fare") =>
+    client.get("/index/monthly", { params: { data_mode, basis } }).then(r => r.data),
+  raw: (path) => client.get(path).then(r => r.data),
   routes: (days = 120, data_mode = "CONTROLLED") =>
     client.get("/index/routes", { params: { days, data_mode } }).then(r => r.data),
   alerts: (days = 120, data_mode = "CONTROLLED") =>

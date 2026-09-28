@@ -22,8 +22,8 @@ def test_engine_recovers_the_structural_truth():
     stress = rep["outage_stress"]
     assert stress is not None
     # A source vanishing must hurt the matched design no more than the pooled one.
-    assert (abs(stress["matched"]["mean_error_after_outage"])
-            <= abs(stress["pooled"]["mean_error_after_outage"]) + 0.05)
+    assert (abs(stress["matched"]["outage_shift"])
+            <= abs(stress["pooled"]["outage_shift"]) + 0.05)
 
 
 def test_simulator_is_reproducible_across_processes():

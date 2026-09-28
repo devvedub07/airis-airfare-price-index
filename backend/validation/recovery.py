@@ -88,10 +88,15 @@ def _outage_stress(quotes: pd.DataFrame, truth: pd.DataFrame, origin_day: date,
         nat = compute_all(kept, method=name)["national"]
         m = nat.merge(truth[["collection_date", "index_value"]], on="collection_date",
                       suffixes=("", "_truth"))
-        after = m[pd.to_datetime(m["collection_date"]).dt.date >= cut]
-        err = after["index_value"] - after["index_value_truth"]
-        out[name] = {"mean_error_after_outage": round(float(err.mean()), 3),
-                     "max_abs_error_after_outage": round(float(err.abs().max()), 3)}
+        dts = pd.to_datetime(m["collection_date"]).dt.date
+        err_all = m["index_value"] - m["index_value_truth"]
+        before, after = err_all[dts < cut], err_all[dts >= cut]
+        out[name] = {
+            "mean_error_before_outage": round(float(before.mean()), 3),
+            "mean_error_after_outage": round(float(after.mean()), 3),
+            # the part of the error the outage itself caused
+            "outage_shift": round(float(after.mean() - before.mean()), 3),
+            "max_abs_error_after_outage": round(float(after.abs().max()), 3)}
     return out
 
 

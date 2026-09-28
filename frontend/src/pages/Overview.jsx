@@ -1,242 +1,218 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
-  ResponsiveContainer, ComposedChart, Line, Area, XAxis, YAxis, CartesianGrid,
+  ResponsiveContainer, ComposedChart, Line, Area, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, ReferenceLine,
 } from "recharts";
 import { api } from "../api.js";
 import DataModeBanner from "../components/DataModeBanner.jsx";
 import { PageError } from "../components/PageState.jsx";
 
-function fmtDate(d) {
-  return new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "2-digit" });
-}
+const FREQS = [
+  { key: "daily", label: "Daily" },
+  { key: "weekly", label: "Weekly" },
+  { key: "monthly", label: "Monthly" },
+];
+const BASES = [
+  { key: "fare", label: "Total fare" },
+  { key: "base_fare", label: "Base fare only" },
+];
 
-function ChangeChip({ value, label }) {
-  if (value === null || value === undefined) return null;
-  const dir = value >= 0 ? "up" : "down";
-  const arrow = value >= 0 ? "\u2191" : "\u2193";
+const fmt = (d, freq) => new Date(d).toLocaleDateString("en-IN",
+  freq === "monthly" ? { month: "short", year: "2-digit" } : { day: "2-digit", month: "short", year: "2-digit" });
+const signed = (v, dp = 2) => (v == null || Number.isNaN(v) ? "n/a" : `${v >= 0 ? "+" : ""}${v.toFixed(dp)}%`);
+
+export function Seg({ label, options, value, onChange }) {
   return (
-    <span className={`chip ${dir}`}>
-      {arrow} {Math.abs(value).toFixed(2)}% <span style={{ color: "var(--ink-500)" }}>{label}</span>
+    <span>
+      {label && <span className="seg-label">{label}</span>}
+      <span className="seg" role="group" aria-label={label}>
+        {options.map((o) => (
+          <button key={o.key} type="button" className={value === o.key ? "on" : ""}
+                  aria-pressed={value === o.key} onClick={() => onChange(o.key)}>
+            {o.label}
+          </button>
+        ))}
+      </span>
     </span>
   );
 }
 
 export default function Overview() {
-  const [data, setData] = useState(null);
+  const [daily, setDaily] = useState(null);
+  const [agg, setAgg] = useState(null);
   const [error, setError] = useState(null);
   const [basis, setBasis] = useState("fare");
+  const [freq, setFreq] = useState("daily");
 
   useEffect(() => {
-    setData(null);
-    api.national(395, "CONTROLLED", basis).then(setData).catch((e) => setError(e.message));
+    setError(null);
+    api.national(395, "CONTROLLED", basis).then(setDaily).catch((e) => setError(e.message));
   }, [basis]);
 
-  if (error) return <PageError eyebrow="airis · National headline" title="Airfare Price Index" error={error} />;
-  if (!data) return <div className="state-msg" role="status">Loading national index…</div>;
+  useEffect(() => {
+    if (freq === "daily") { setAgg(null); return; }
+    const call = freq === "weekly" ? api.weekly : api.monthly;
+    call("CONTROLLED", basis).then(setAgg).catch((e) => setError(e.message));
+  }, [freq, basis]);
 
-  const merged = data.series.map((s) => ({
-    date: s.date,
-    index_value: s.index_value,
-    index_7d: s.index_7d,
-    index_sa: s.index_sa,
-    band: s.ci_low != null && s.ci_high != null ? [s.ci_low, s.ci_high] : null,
-    forecast: null,
-  }));
-  const saAvailable = data.seasonal_adjustment?.available;
-  const lastActualDate = merged.length ? merged[merged.length - 1].date : null;
-  const forecastPoints = data.forecast.map((f) => ({
-    date: f.date, index_value: null, index_sa: null, forecast: f.index_value,
-  }));
-  // bridge the two series so the forecast line connects to the last actual point
-  if (merged.length) {
-    forecastPoints.unshift({
-      date: merged[merged.length - 1].date,
-      forecast: merged[merged.length - 1].index_value,
-    });
+  const chart = useMemo(() => {
+    if (!daily) return [];
+    if (freq === "daily") {
+      const rows = daily.series.map((s) => ({
+        date: s.date, index_value: s.index_value, index_7d: s.index_7d,
+        band: s.ci_low != null && s.ci_high != null ? [s.ci_low, s.ci_high] : null,
+      }));
+      daily.forecast.forEach((f) => rows.push({ date: f.date, forecast: f.index_value }));
+      if (rows.length && daily.forecast.length) {
+        const i = daily.series.length - 1;
+        rows[i] = { ...rows[i], forecast: daily.series[i].index_7d ?? daily.series[i].index_value };
+      }
+      return rows;
+    }
+    return (agg?.series || []).map((s) => ({ date: s.date, index_value: s.index_value, change_pct: s.change_pct }));
+  }, [daily, agg, freq]);
+
+  if (error) {
+    return <PageError eyebrow="AIRIS · Overview" title="Airfare Price Index (APIx)" error={error} />;
   }
-  const chartData = [...merged, ...forecastPoints];
+  if (!daily) return <div className="state-msg" role="status">Loading the index…</div>;
 
-  const cpi = data.cpi_contribution;
+  const L = daily.latest;
+  const last = daily.series[daily.series.length - 1];
+  const aggLast = agg?.series?.[agg.series.length - 1];
+  const aggPrev = agg?.series?.[agg.series.length - 2];
+  const moves = daily.contributions || [];
+  const maxMove = Math.max(0.001, ...moves.map((c) => Math.abs(c.contribution)));
 
   return (
     <>
-      <PageHead />
+      <div className="page-head">
+        <div className="page-eyebrow">AIRIS · National headline</div>
+        <h1 className="page-title">Airfare Price Index (APIx)</h1>
+        <p className="page-dek" style={{ maxWidth: "78ch" }}>
+          One number for what India pays to fly, updated every day. It follows 16 of the busiest
+          domestic routes at 5 booking horizons (1 to 45 days ahead), weighted by how many people fly
+          each route. Base period = 100.
+        </p>
+      </div>
       <DataModeBanner />
 
-      <div className="panel">
-        <div className="hero-row">
-          <div>
-            <div className="hero-number">{data.latest.index_value.toFixed(1)}</div>
-            <div className="hero-label">airis National &middot; base period = 100</div>
-          </div>
-          <div className="chip-row">
-            <ChangeChip value={data.latest.mom_pct} label="MoM" />
-            <ChangeChip value={data.latest.yoy_pct} label="YoY" />
-            {data.latest.std_error != null && (
-              <span className="chip" title="Approximate sampling standard error">
-                ± {(1.96 * data.latest.std_error).toFixed(2)} pts (95%)
-              </span>
-            )}
-            <span className="chip">
-              {data.latest.coverage_pct?.toFixed(0)}% basket coverage · {fmtDate(data.latest.date)} · {data.latest.data_mode}
-            </span>
-          </div>
+      <div className="kpis">
+        <div className="kpi accent">
+          <span className="k-label">APIx today ({fmt(L.date)})</span>
+          <span className="k-value big">{L.index_value.toFixed(1)}</span>
+          <span className="k-sub">7-day average {last.index_7d?.toFixed(1) ?? "n/a"} · base period = 100</span>
         </div>
+        <div className="kpi">
+          <span className="k-label">Month on month</span>
+          <span className={`k-value ${L.mom_pct >= 0 ? "up" : "down"}`}>{signed(L.mom_pct)}</span>
+          <span className="k-sub">this month's average so far vs last month</span>
+        </div>
+        <div className="kpi">
+          <span className="k-label">Year on year</span>
+          <span className={`k-value ${L.yoy_pct >= 0 ? "up" : "down"}`}>{signed(L.yoy_pct)}</span>
+          <span className="k-sub">monthly average vs the same month last year</span>
+        </div>
+        <div className="kpi">
+          <span className="k-label">Margin of error (95%)</span>
+          <span className="k-value">± {L.std_error != null ? (1.96 * L.std_error).toFixed(2) : "n/a"}</span>
+          <span className="k-sub">index points · {L.coverage_pct?.toFixed(0)}% of the route basket observed today</span>
+        </div>
+      </div>
 
-        <div className="chip-row" style={{ marginBottom: 8 }}>
-          <button type="button" className="text-btn" disabled={basis === "fare"}
-                  onClick={() => setBasis("fare")}>Total fare (what the traveller pays)</button>
-          <button type="button" className="text-btn" disabled={basis === "base_fare"}
-                  onClick={() => setBasis("base_fare")}>Base fare (ex taxes, UDF, convenience fee)</button>
+      <div className="panel">
+        <div className="toolbar">
+          <Seg label="Frequency" options={FREQS} value={freq} onChange={setFreq} />
+          <Seg label="Price" options={BASES} value={basis} onChange={setBasis} />
+          <span className="spacer" />
+          <a className="btn" href={`/api/index/national/export?format=csv&basis=${basis}`}>Download CSV</a>
+          <a className="btn" href={`/api/index/national/export?format=json&basis=${basis}`}>Download JSON</a>
         </div>
-        <div className="chip-row" style={{ marginBottom: 8 }}>
-          <a className="text-btn" href={`/api/index/national/export?format=csv&basis=${basis}`}>
-            Download CSV
-          </a>
-          <a className="text-btn" href={`/api/index/national/export?format=json&basis=${basis}`}>
-            Download JSON
-          </a>
-        </div>
-        <ResponsiveContainer width="100%" height={340}>
-          <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: -14, bottom: 0 }}>
-            <CartesianGrid stroke="var(--paper-line)" vertical={false} />
-            <XAxis
-              dataKey="date"
-              tickFormatter={fmtDate}
-              tick={{ fontSize: 11, fill: "var(--ink-500)" }}
-              minTickGap={48}
-              axisLine={{ stroke: "var(--paper-line)" }}
-              tickLine={false}
-            />
-            <YAxis
-              domain={["auto", "auto"]}
-              tick={{ fontSize: 11, fill: "var(--ink-500)" }}
-              axisLine={false}
-              tickLine={false}
-              width={40}
-            />
-            <Tooltip
-              labelFormatter={fmtDate}
-              formatter={(v, name) => [v?.toFixed?.(2), name]}
-              contentStyle={{ fontSize: 12.5, border: "1px solid var(--paper-line)", borderRadius: 6 }}
-            />
-            <Legend wrapperStyle={{ fontSize: 12 }} />
-            <ReferenceLine y={100} stroke="var(--ink-300)" strokeDasharray="3 3" />
-            <Area
-              type="monotone" dataKey="band" name="95% sampling band"
-              stroke="none" fill="var(--slate)" fillOpacity={0.16} isAnimationActive={false}
-            />
-            <Line
-              type="monotone" dataKey="index_value" name="Daily index"
-              stroke="var(--ink-300)" strokeWidth={1} dot={false} isAnimationActive={false}
-            />
-            <Line
-              type="monotone" dataKey="index_7d" name="7-day average"
-              stroke="var(--ink-900)" strokeWidth={2.2} dot={false} isAnimationActive={false}
-            />
-            {saAvailable && (
-              <Line
-                type="monotone" dataKey="index_sa" name="Seasonally adjusted"
-                stroke="var(--slate)" strokeWidth={1.8} dot={false} isAnimationActive={false}
-              />
-            )}
-            <Line
-              type="monotone" dataKey="forecast" name="30-day nowcast"
-              stroke="var(--marigold)" strokeWidth={1.8} strokeDasharray="5 4" dot={false} isAnimationActive={false}
-            />
-          </ComposedChart>
-        </ResponsiveContainer>
-        {!saAvailable && (
-          <p className="panel-note" style={{ marginTop: 8 }}>
-            Seasonally adjusted series withheld: {data.seasonal_adjustment?.reason}
+        {freq !== "daily" && aggLast && (
+          <p className="panel-note" style={{ marginTop: -4 }}>
+            Latest {freq === "weekly" ? "week" : "month"} ({fmt(aggLast.date, freq)}{" "}
+            {aggLast.date >= (agg.latest_complete || "").slice(0, 7) ? "so far" : ""}):{" "}
+            <strong>{aggLast.index_value.toFixed(1)}</strong>, {signed(aggLast.change_pct)} vs the previous {freq === "weekly" ? "week" : "month"}
+            {aggPrev ? ` (${aggPrev.index_value.toFixed(1)})` : ""}.
           </p>
         )}
-        <p className="panel-note" style={{ marginTop: 4 }}>
-          The daily line carries a weekly cycle from departure-weekday premiums; the 7-day average is the readable headline. Method: <code>{data.method}</code> · basis: <code>{data.basis}</code>. The shaded band is
-          an approximate sampling error (within-cell dispersion and base-period noise); it does
-          not cover weight or coverage uncertainty.
+        <ResponsiveContainer width="100%" height={380}>
+          <ComposedChart data={chart} margin={{ top: 8, right: 16, left: -8, bottom: 0 }}>
+            <CartesianGrid stroke="var(--paper-line)" vertical={false} />
+            <XAxis dataKey="date" tickFormatter={(d) => fmt(d, freq)} minTickGap={48}
+                   tick={{ fontSize: 12, fill: "var(--ink-500)" }} axisLine={{ stroke: "var(--paper-line)" }} tickLine={false} />
+            <YAxis domain={["auto", "auto"]} tick={{ fontSize: 12, fill: "var(--ink-500)" }} axisLine={false} tickLine={false} width={48} />
+            <Tooltip labelFormatter={(d) => fmt(d, freq)}
+                     formatter={(v, n) => [Array.isArray(v) ? v.map((x) => x.toFixed(1)).join(" to ") : v?.toFixed?.(2), n]} />
+            <Legend wrapperStyle={{ fontSize: 13 }} />
+            <ReferenceLine y={100} stroke="var(--ink-300)" strokeDasharray="3 3" />
+            {freq === "daily" ? (
+              <>
+                <Area type="monotone" dataKey="band" name="95% margin of error" stroke="none"
+                      fill="var(--slate)" fillOpacity={0.16} isAnimationActive={false} />
+                <Line type="monotone" dataKey="index_value" name="Daily APIx" stroke="var(--ink-300)"
+                      strokeWidth={1} dot={false} isAnimationActive={false} />
+                <Line type="monotone" dataKey="index_7d" name="7-day average" stroke="var(--ink-900)"
+                      strokeWidth={2.4} dot={false} isAnimationActive={false} />
+                <Line type="monotone" dataKey="forecast" name="30-day projection" stroke="var(--marigold)"
+                      strokeWidth={2} strokeDasharray="6 4" dot={false} isAnimationActive={false} />
+              </>
+            ) : (
+              <>
+                <Bar dataKey="index_value" name={freq === "weekly" ? "Weekly APIx" : "Monthly APIx (CPI frequency)"}
+                     fill="var(--slate)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+                <Line type="monotone" dataKey="index_value" name="trend" stroke="var(--ink-900)" strokeWidth={1.6}
+                      dot={false} legendType="none" isAnimationActive={false} />
+              </>
+            )}
+          </ComposedChart>
+        </ResponsiveContainer>
+        <p className="panel-note" style={{ marginTop: 10, marginBottom: 0 }}>
+          {freq === "daily"
+            ? "The grey daily line has a weekly rhythm (Friday and Sunday flights cost more); the black 7-day average is the readable trend. The shaded band is the sampling margin of error."
+            : `${freq === "weekly" ? "Weekly" : "Monthly"} APIx is the average of the daily index over the ${freq === "weekly" ? "Monday to Sunday week" : "calendar month, the frequency at which CPI is published"}.`}
+          {basis === "base_fare" && " Base fare excludes taxes, the airport user-development fee (UDF) and convenience fees."}
         </p>
       </div>
 
-      {data.contributions?.length > 0 && (
-        <div className="panel">
-          <div className="panel-title">Why the national number moved (latest day)</div>
-          <p className="panel-note">Weighted route contributions to the day-on-day national change. This is explainability, not a black-box average.</p>
-          <table className="data">
-            <thead><tr><th>Route</th><th>Weight</th><th>Contribution</th></tr></thead>
-            <tbody>
-              {data.contributions.map((c) => (
-                <tr key={c.route_code}>
-                  <td><code>{c.route_code}</code> {c.label}</td>
-                  <td className="num">{(c.weight * 100).toFixed(1)}%</td>
-                  <td className="num">{c.contribution >= 0 ? "+" : ""}{c.contribution.toFixed(3)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
       <div className="grid-2">
+        {moves.length > 0 && (
+          <div className="panel">
+            <div className="panel-title">What moved the index today</div>
+            <p className="panel-note">Each route's share of the day-on-day change, in index points. Every movement traces back to routes and fares.</p>
+            {moves.slice(0, 7).map((c) => (
+              <div className="hbar" key={c.route_code}>
+                <span>{c.label}<span className="sub">{(c.weight * 100).toFixed(1)}% of travellers in the basket</span></span>
+                <span className="track">
+                  <span className="fill" style={{
+                    left: c.contribution >= 0 ? "50%" : `${50 - (50 * Math.abs(c.contribution)) / maxMove}%`,
+                    width: `${(50 * Math.abs(c.contribution)) / maxMove}%`,
+                    background: c.contribution >= 0 ? "var(--negative)" : "var(--positive)",
+                  }} />
+                </span>
+                <span className="val">{c.contribution >= 0 ? "+" : ""}{c.contribution.toFixed(2)}</span>
+              </div>
+            ))}
+          </div>
+        )}
         <div className="panel">
-          <div className="panel-title">Contribution to headline CPI</div>
+          <div className="panel-title">How APIx feeds the CPI</div>
           <p className="panel-note">
-            Airfare's estimated weight inside the CPI basket is small, but its volatility
-            means it can move the transport sub-index sharply within a single month.
+            The monthly APIx is a drop-in price relative for the CPI item <code>07.3.3.1.2.01 Airfare</code>.
+            Its effect on headline inflation is the item weight times the airfare change.
           </p>
           <table className="data">
             <tbody>
-              <tr>
-                <td>Illustrative airfare weight in CPI basket</td>
-                <td className="num">{cpi.weight_pct}%</td>
-              </tr>
-              <tr>
-                <td>Latest YoY airfare inflation (airis)</td>
-                <td className="num">{cpi.yoy_pct !== null ? `${cpi.yoy_pct}%` : "—"}</td>
-              </tr>
-              <tr>
-                <td>Estimated contribution to headline CPI (YoY)</td>
-                <td className="num">{cpi.contribution_pp !== null ? `${cpi.contribution_pp} pp` : "—"}</td>
-              </tr>
-              <tr>
-                <td>Estimated contribution to headline CPI (MoM)</td>
-                <td className="num">{cpi.mom_contribution_pp !== null ? `${cpi.mom_contribution_pp} pp` : "—"}</td>
-              </tr>
+              <tr><td>APIx year-on-year change</td><td className="num">{signed(daily.cpi_contribution?.yoy_pct ?? null)}</td></tr>
+              <tr><td>Airfare weight in CPI (set by MoSPI; demo value)</td><td className="num">{daily.cpi_contribution?.weight_pct}%</td></tr>
+              <tr><td>Contribution to headline CPI, year on year</td><td className="num">{daily.cpi_contribution?.contribution_pp ?? "n/a"} pp</td></tr>
             </tbody>
           </table>
-        </div>
-
-        <div className="panel">
-          <div className="panel-title">Reading this chart</div>
-          <p className="panel-note" style={{ marginBottom: 12 }}>
-            The <strong>daily index</strong> (black) is the raw two-tier aggregate.
-            The <strong>seasonally adjusted</strong> line (slate) removes the recurring
-            May–June and festive-season bumps so month-to-month change reflects
-            genuine price movement. The <strong>nowcast</strong> (amber, dashed) is a
-            Holt linear-trend projection — indicative only.
-          </p>
-          <p className="panel-note" style={{ marginBottom: 0 }}>
-            Base period = first 30 days of collection, index = 100.
+          <p className="panel-note" style={{ marginTop: 12, marginBottom: 0 }}>
+            The 30-day projection (dashed) is a Holt trend line: indicative, not a forecast of record.
           </p>
         </div>
       </div>
     </>
   );
 }
-
-function PageHead() {
-  return (
-    <div className="page-head">
-      <div className="page-eyebrow">airis &middot; National headline</div>
-      <h1 className="page-title">Airfare Price Index</h1>
-      <p className="page-dek">
-        Daily airfare index for SIH26056. CPI airfare is lagged; this series is a
-        price surface with coverage, not a mean. The headline chart is the CONTROLLED
-        simulator, which validates the engine. Open Validation for the engine-recovery test and,
-        once real observations are loaded, the comparison with MoSPI.
-      </p>
-    </div>
-  );
-}
-

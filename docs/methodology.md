@@ -109,7 +109,7 @@ Decided before any statistic is computed, and always recorded, never dropped:
 
 | Reason | Meaning |
 |---|---|
-| `sold_out` | No price. Missing, never zero. |
+| `sold_out` / `cancelled` / `missing_price` | No price: sold out (demand), cancelled (supply), or a price the collector could not read. Kept apart, and always missing, never zero. |
 | `reference_band` | A published tariff band (`source_type = TARIFF`). A regulatory envelope, not a transaction price. |
 | `window_unverified` | The collector could not confirm the departure date on the page, so the quote cannot be filed under a booking window. |
 | `component_mismatch` | Base + taxes + UDF + convenience does not add up to the total. Rows carrying a total alone are never checked or back-filled. |
@@ -166,7 +166,7 @@ high-priced source stops responding, the pooled cell mean falls even though no
 price moved. The matched design compares each source with itself, so that
 composition change cancels. This is measured, not asserted: §7 removes the
 highest-priced source for half the series with true prices unchanged, and the
-matched design's mean error is about a thirteenth of the pooled design's. With
+matched design's index shifts by about 0.00 points, against about −0.65 for the pooled design. With
 stable coverage the two are equally accurate.
 
 A source that has fewer than 5 base-period days for an item has no reliable
@@ -415,9 +415,11 @@ noise, missing sources or outlier cleaning. The **recovered** index is what the
 pipeline produces from the noisy, incomplete quotes. The gap is the estimator's
 error. `backend/validation/recovery.py` reports bias, MAE, RMSE, worst day,
 correlation, the calibration of the standard error, and a **source-outage stress
-test**. On the bundled 395-day run the matched design has RMSE about 0.55 index
-points and correlation above 0.998; in the stress test its mean error after the
-outage is about $-0.05$ points against about $-0.71$ for the pooled design.
+test**. On the bundled 395-day run the matched design has RMSE about 0.60 index
+points and correlation 0.9985. The stress test reports the **shift the outage
+caused** (mean error after minus mean error before, which removes any constant
+bias): about 0.00 points for the matched design against about $-0.65$ for the
+pooled design.
 
 This grades the estimator. It says **nothing** about how well the index tracks
 real fares, because the simulator and the estimator share assumptions.

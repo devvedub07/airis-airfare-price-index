@@ -125,7 +125,9 @@ def _quotes_df(session, since=None, data_mode=None) -> pd.DataFrame:
         "source_kind": r.source_kind, "airline": r.airline, "fare": r.fare,
         "stops": r.stops, "is_valid": r.is_valid, "reject_reason": r.reject_reason,
         "data_mode": r.data_mode, "availability": r.availability,
-        "collection_status": r.collection_status,
+        "collection_status": r.collection_status, "fare_type": r.fare_type,
+        "base_fare": r.base_fare, "taxes": r.taxes, "udf_fee": r.udf_fee,
+        "convenience_fee": r.convenience_fee,
     } for r in rows])
 
 
@@ -382,26 +384,49 @@ def national_export(
 
 
 @router.get("/index/weekly")
-def weekly(data_mode: str = Query("CONTROLLED")):
-    return _level_series("WEEKLY", data_mode)
+def weekly(data_mode: str = Query("CONTROLLED"), basis: str = Query("fare")):
+    """Weekly APIx: mean of the daily index over Monday-Sunday weeks."""
+    return _level_series("WEEKLY", data_mode, basis)
 
 
 @router.get("/index/monthly")
-def monthly(data_mode: str = Query("CONTROLLED")):
-    return _level_series("MONTHLY", data_mode)
+def monthly(data_mode: str = Query("CONTROLLED"), basis: str = Query("fare")):
+    """Monthly APIx: mean of the daily index over the calendar month (the CPI frequency)."""
+    return _level_series("MONTHLY", data_mode, basis)
 
 
-def _level_series(level: str, data_mode: str):
+def _level_series(level: str, data_mode: str, basis: str = "fare"):
+    """Weekly and monthly are derived from the published daily series, for
+    either price basis, so all three frequencies always agree."""
+    from .index_engine import monthly_index, weekly_index
+    key = _key_for(basis)
     session = SessionLocal()
     try:
         rows = (session.query(IndexValue)
-                .filter(IndexValue.level == level, IndexValue.data_mode == data_mode)
+                .filter(IndexValue.level == "NATIONAL", IndexValue.data_mode == data_mode,
+                        IndexValue.key == key)
                 .order_by(IndexValue.period).all())
+        if not rows:
+            raise HTTPException(404, f"Index not computed for data_mode={data_mode}, basis={basis}")
+        nat = pd.DataFrame([{"collection_date": r.period, "index_value": r.index_value,
+                             "n_quotes": r.n_quotes, "coverage_pct": r.coverage_pct}
+                            for r in rows])
+        agg = weekly_index(nat) if level == "WEEKLY" else monthly_index(
+            nat.assign(mom_pct=None, yoy_pct=None))
+        agg = agg.sort_values("collection_date").reset_index(drop=True)
+        agg["change_pct"] = agg["index_value"].pct_change() * 100
+        if level == "MONTHLY":
+            agg["yoy_pct"] = agg["index_value"].pct_change(12) * 100
+        last = pd.to_datetime(nat["collection_date"]).max().date()
         return _sanitize({
-            "data_mode": data_mode, "level": level,
-            "series": [{"date": r.period.isoformat(), "index_value": r.index_value,
-                        "coverage_pct": r.coverage_pct, "n_quotes": r.n_quotes}
-                       for r in rows],
+            "data_mode": data_mode, "level": level, "basis": basis,
+            "latest_complete": str(last),
+            "series": [{"date": str(r["collection_date"]),
+                        "index_value": r["index_value"],
+                        "change_pct": r["change_pct"],
+                        "yoy_pct": r.get("yoy_pct"),
+                        "coverage_pct": r["coverage_pct"], "n_quotes": int(r["n_quotes"])}
+                       for _, r in agg.iterrows()],
         })
     finally:
         session.close()
@@ -471,9 +496,75 @@ def alerts(days: int = Query(120, ge=1, le=1000),
         session.close()
 
 
+_REASON_ORDER = [
+    ("sold_out", "Sold out", "No seat on sale. Recorded as missing, never as Rs 0."),
+    ("cancelled", "Cancelled flight", "Listed, then cancelled. Missing, not zero."),
+    ("missing_price", "Price not readable", "The collector could not read a price."),
+    ("out_of_band", "Implausible price", "Outside Rs 700 to Rs 90,000 (e.g. a Rs 99 banner)."),
+    ("component_mismatch", "Breakdown does not add up", "Base + taxes + UDF + fee differs from the total."),
+    ("duplicate", "Duplicate listing", "Same flight listed twice in one search."),
+    ("mad_outlier", "Statistical outlier", "Robust MAD filter within its route and booking window."),
+    ("window_unverified", "Date not confirmed", "Departure date not confirmed on the page."),
+    ("reference_band", "Published fare band", "A regulatory band, not a price someone paid."),
+]
+
+
+def _funnel(qr: dict) -> dict:
+    by = qr.get("by_reason", {}) or {}
+    steps = [{"reason": k, "label": lab, "explain": ex, "count": int(by.get(k, 0))}
+             for k, lab, ex in _REASON_ORDER if by.get(k, 0)]
+    known = {k for k, _, _ in _REASON_ORDER}
+    steps += [{"reason": k, "label": k, "explain": "", "count": int(v)}
+              for k, v in by.items() if k not in known]
+    return {"collected": int(qr.get("total", 0)), "steps": steps,
+            "accepted": int(qr.get("accepted", 0))}
+
+
+def _components(df: pd.DataFrame) -> dict:
+    """Average fare split into base fare, taxes, UDF and convenience fee."""
+    need = {"base_fare", "taxes", "udf_fee", "convenience_fee", "fare", "is_valid"}
+    if df.empty or not need <= set(df.columns):
+        return {"available": False, "rows": []}
+    ok = df[df["is_valid"] & df["base_fare"].notna() & df["taxes"].notna()]
+    if ok.empty:
+        return {"available": False, "rows": []}
+    rows = []
+    for label, part in (("Airline website", ok[ok["source_kind"] == "AIRLINE"]),
+                        ("Online travel agent", ok[ok["source_kind"] == "OTA"]),
+                        ("All sources", ok)):
+        if part.empty:
+            continue
+        m = part[["base_fare", "taxes", "udf_fee", "convenience_fee", "fare"]].fillna(0).mean()
+        rows.append({"channel": label, "quotes": int(len(part)),
+                     "base_fare": round(float(m["base_fare"]), 0),
+                     "taxes": round(float(m["taxes"]), 0),
+                     "udf_fee": round(float(m["udf_fee"]), 0),
+                     "convenience_fee": round(float(m["convenience_fee"]), 0),
+                     "total": round(float(m["fare"]), 0)})
+    return {"available": True, "rows": rows,
+            "coverage_pct": round(100 * len(ok) / max(1, int(df["is_valid"].sum())), 1)}
+
+
+_QUALITY_CACHE: dict = {}
+
+
 @router.get("/quality")
 def quality(days: int = Query(30, ge=1, le=1000),
             data_mode: Optional[str] = Query(None)):
+    # Cached per (window, mode, row count, latest day): the answer only changes
+    # when new quotes arrive, and the page should open instantly.
+    with engine.connect() as conn:
+        stamp = conn.execute(text(
+            "SELECT COUNT(*), MAX(collection_date), MAX(id) FROM fare_quotes")).fetchone()
+    key = (days, data_mode, date.today().isoformat(), tuple(stamp))
+    if key in _QUALITY_CACHE:
+        return _QUALITY_CACHE[key]
+    _QUALITY_CACHE.clear()
+    _QUALITY_CACHE[key] = _quality(days, data_mode)
+    return _QUALITY_CACHE[key]
+
+
+def _quality(days, data_mode):
     session = SessionLocal()
     try:
         since = date.today() - timedelta(days=days)
@@ -495,6 +586,11 @@ def quality(days: int = Query(30, ge=1, le=1000),
             "rejected": r.rejected, "status": r.status, "note": r.note,
         } for r in runs]
         return _sanitize({"summary": qr, "by_source": source_rows,
+                          "funnel": _funnel(qr),
+                          "components": _components(df),
+                          "fare_class": (df.loc[df["is_valid"], "fare_type"].fillna("UNSPECIFIED")
+                                         .value_counts().to_dict()
+                                         if not df.empty and "fare_type" in df.columns else {}),
                           "recent_runs": run_rows, "data_mode": data_mode})
     finally:
         session.close()
@@ -528,6 +624,39 @@ def route_fare_detail(route_code: str, days: int = Query(30, ge=1, le=365),
         session.close()
 
 
+def _safeguards() -> list:
+    """How the collector meets each scraping requirement of SIH26056.
+
+    Values are read from the code that enforces them, so the page cannot drift
+    from the behaviour.
+    """
+    from .jobs.collect import DEFAULT_BUDGET, all_cells
+    from .sources.live_indigo import PolicyAwareLiveSource
+    from .config import STAT_USER_AGENT
+    rps = PolicyAwareLiveSource.requests_per_second
+    pol = public_policy()
+    n = len(all_cells())
+    return [
+        {"need": "JavaScript-rendered pages", "how": "Headless Chromium via Playwright renders the booking page like a browser.",
+         "value": "Playwright"},
+        {"need": "robots.txt and terms of service", "how": "robots.txt is read before every host; disallowed paths are skipped and logged. OTAs stay off until terms are cleared.",
+         "value": "checked per host"},
+        {"need": "Rate limiting", "how": f"One search at a time, at most {rps:g} per second per site, with random jitter.",
+         "value": f"≥ {1 / rps:.1f} s apart"},
+        {"need": "Daily scheduled extraction", "how": f"GitHub Actions runs every morning: {min(DEFAULT_BUDGET, n)} route × window searches per site ({n} in the basket).",
+         "value": "02:00 UTC daily"},
+        {"need": "Dynamic CAPTCHAs and anti-bot", "how": "Detected and classified (CAPTCHA, WAF, 429). Never solved or evaded; that source pauses for the day.",
+         "value": "detect, never bypass"},
+        {"need": "IP rotation", "how": "Round-robin across the collector's own proxy pool (AIRIS_PROXY_LIST). Spreads load; not used to hide.",
+         "value": (f"{pol['proxies_configured']} proxies in rotation" if pol['proxies_configured']
+                   else "optional · one setting to enable")},
+        {"need": "Session management", "how": "Cookies and session state kept per host (Playwright storage_state), so each search is not a new visitor.",
+         "value": "per-host sessions"},
+        {"need": "Identified, accountable traffic", "how": "Every request carries a statistical User-Agent with a contact URL.",
+         "value": STAT_USER_AGENT.split(" (")[0]},
+    ]
+
+
 @router.get("/sources")
 def sources():
     session = SessionLocal()
@@ -540,6 +669,7 @@ def sources():
                          "One source failing does not stop the airis index. OTAs whose terms "
                          "prohibit automated harvesting stay excluded.",
             "collection_ops": public_policy(),
+            "safeguards": _safeguards(),
             "exclusions": [
                 "MakeMyTrip, Goibibo, Yatra, EaseMyTrip, Cleartrip, Ixigo: "
                 "ToS typically prohibit automated fare collection — logged, not scraped.",
@@ -752,6 +882,16 @@ def basket():
         })
     finally:
         session.close()
+
+
+@app.on_event("startup")
+def _warm_caches():
+    """Pre-compute the two slow views so the first page load is instant."""
+    try:
+        _lead_time("CONTROLLED")
+        quality(30, None)
+    except Exception:      # an empty database must not stop the API starting
+        pass
 
 
 app.include_router(router, prefix="/api")

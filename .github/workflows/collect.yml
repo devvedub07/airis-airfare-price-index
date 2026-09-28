@@ -35,7 +35,7 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Collect today's cells
         id: collect
-        run: python -m backend.jobs.daily --budget 6
+        run: python -m backend.jobs.daily --budget 80
         continue-on-error: true
         env:
           AIRIS_CONTACT_URL: ${{ github.server_url }}/${{ github.repository }}

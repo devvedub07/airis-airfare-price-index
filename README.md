@@ -164,14 +164,18 @@ Templates are in `data/templates/`. The ingest step **refuses** a file whose pro
 
 ## The dashboard
 
+Nine screens, in demo order. Fonts are bundled, so the dashboard looks the same offline.
+
 | Page | What it shows |
 |---|---|
-| **Overview** | Headline index with 95% sampling band, total-fare vs base-fare basis, MoM/YoY, CPI contribution, 30-day nowcast |
-| **Lead time** | Fare-level premium of each booking window over T+30, elasticity, route × window and route × day heatmaps |
-| **Sources** | Registry and policy. Health is labelled *configured* (a decision) or *observed* (seen by a collector) |
-| **Validation** | (1) Does the engine recover a known truth, incl. a source-outage stress test. (2) Does the index track real fares — real data only |
-| **Routes / Alerts / Quality** | Per-route series, surge detections, rejection rates by reason and the run log |
-| **Methodology** | The construction, in-app |
+| **Overview** | APIx today, month-on-month, year-on-year and the 95% margin; Daily / Weekly / Monthly and Total / Base-fare switches; CSV and JSON download; what moved the index; how APIx feeds the CPI |
+| **Route basket** | The 16 routes, their DGCA passenger weights (20.4 lakh passengers a month), and the one-file PSD override |
+| **Lead time** | The booking curve (fare at T+1 … T+45 vs T+30), elasticity, and two sector heatmaps with city names |
+| **Data quality** | The seven checks and how many fares each held back; the fare split into base fare, taxes, UDF and convenience fee; fare class; the run log |
+| **Collection & compliance** | Every scraping requirement in the PS (JS pages, CAPTCHA, IP rotation, sessions, robots.txt, rate limits) and how the code meets it; source status |
+| **Validation** | (1) The engine against a known truth, with a website-outage stress test. (2) The 30-day backtest pipeline against DGCA and MoSPI, and the real data so far |
+| **API for NSO / RBI** | Every endpoint, called live, with the response on screen |
+| **Surge alerts / Methodology** | Route-level surge detection; the construction, in-app |
 
 ## API
 
@@ -218,16 +222,17 @@ airis-airfare-price-index/
 │   ├── main.py              FastAPI app (one router, mounted at /api and /api/v1)
 │   ├── scrapers/            adapter base + the structural simulator
 │   ├── sources/             basket (PSD), registry, IndiGo/Akasa collectors, date verification, DGCA/MoSPI loaders
-│   ├── jobs/                rotating-panel collection + the daily entry point
+│   ├── jobs/                daily full-basket collection + the scheduled entry point
 │   └── validation/          engine recovery, MoSPI metrics, DGCA statement check
-├── frontend/                React 18 + Vite + Recharts (8 pages) with vitest render tests
+├── frontend/                React 18 + Vite + Recharts (9 screens) with vitest render tests
 ├── data/
 │   ├── reference/           MoSPI, DGCA (read-only inputs); optional psd_basket.csv
 │   ├── templates/           ingest and PSD basket templates
 │   ├── panels/              real panels + provenance (yours)
 │   └── live/observations.csv   append-only collection log the database is rebuilt from
 ├── docs/methodology.md      the mathematical writeup
-├── docs/build_deck.py       builds the SIH idea deck on the official template (docs/deck_assets/ = screenshots)
+├── docs/build_deck.py       builds the SIH idea deck on the official template (docs/deck_assets/ = screenshot + 2 GIFs)
+├── docs/DEMO.md             the demo-video script, shot by shot
 └── tests/                   pytest (engine, cleaning, ingest, security, jobs, registry, ...)
 ```
 
@@ -242,15 +247,15 @@ fare = base_route_fare × lead_time_surcharge × long_run_trend (~6%/yr) × annu
      × day_of_week × portal_bias × promo_shock × lognormal_noise × event_shock
 ```
 
-plus, for simulated quotes only, fare components (base, taxes, UDF, and an OTA convenience fee that airlines selling direct do not charge). Real sources are never given components they did not publish.
+Routes differ the way they do in practice: business trunk routes punish late booking harder, leisure routes (Goa, Srinagar) swing more with the seasons. The simulator also injects the defects a real scrape produces (duplicate listings, cancellations, unreadable prices, ₹99 banner prices, broken fare splits) so every cleaning rule is exercised, and records a fare class (Saver or Flexi). It adds, for simulated quotes only, fare components (base, taxes, UDF, and an OTA convenience fee that airlines selling direct do not charge). Real sources are never given components they did not publish.
 
-**What it is for.** Because the generating model is explicit, the noise-free truth can be computed with the *same* index arithmetic and the engine graded against it (`backend/validation/recovery.py`). On the bundled run the index recovers that truth with RMSE ≈ 0.55 points (base 100) and correlation > 0.998; when the highest-priced source is removed for half the series, the matched design's mean error is ≈ −0.05 points against ≈ −0.71 for the pooled design. The seed is deterministic across processes (it once depended on Python's randomised `hash()`).
+**What it is for.** Because the generating model is explicit, the noise-free truth can be computed with the *same* index arithmetic and the engine graded against it (`backend/validation/recovery.py`). On the bundled run the index recovers that truth with RMSE ≈ 0.60 points (base 100) and correlation 0.9985. When the highest-priced source is removed for half the series, the matched design's index shifts by about 0.00 points, against about −0.65 for the pooled design. The seed is deterministic across processes (it once depended on Python's randomised `hash()`).
 
 **What it is not.** Evidence the index tracks real fares. The simulator and the estimator share assumptions; only real observations can answer that, which is why the two questions are separate on the Validation page.
 
 ## Collection
 
-`python -m backend.jobs.daily` samples today's cells from each enabled source using a **rotating panel**: a fixed budget of `(route × window)` cells per day, advancing deterministically so the whole basket is covered over `cells / budget` days. Every observation is appended to `data/live/observations.csv` (the durable record; the workflow commits it), then the REAL_LIVE index is rebuilt from that log.
+`python -m backend.jobs.daily` searches **the whole basket every day**: 16 routes × 5 booking windows = 80 searches per source, one at a time, at most one every 2.5 seconds (about 3.5 minutes per airline). If a source asks for less, `--budget N` turns this into a rotating panel that still covers the basket every `80 / N` days. Every observation is appended to `data/live/observations.csv` (the durable record; the workflow commits it), then the REAL_LIVE index is rebuilt from that log.
 
 - A quote is indexed only if the collector **confirmed the departure date on the page**; otherwise it is stored and flagged `window_unverified`. The collectors currently detect but do not yet select the date, so live quotes are audit data until that is added.
 - Published tariff bands are reference data (`reference_band`), never transaction prices.

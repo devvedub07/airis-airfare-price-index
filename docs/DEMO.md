@@ -1,41 +1,39 @@
-# Demo runbook (2-minute video)
+# Demo video: script and shot list (about 3 minutes)
 
 ## Before recording
 ```bash
 pip install -r requirements.txt
-python -m backend.seed                    # 2-3 min; rebuilds the simulated history
-python -m uvicorn backend.main:app --host 127.0.0.1 --port 8833     # terminal 1
-cd frontend && npm install && npm run dev                            # terminal 2
+python -m backend.seed                          # about 2.5 minutes; rebuilds the demo history
+python -m uvicorn backend.main:app --port 8833  # terminal 1 (warms its caches on start)
+cd frontend && npm install && npm run dev       # terminal 2
 ```
-Open http://127.0.0.1:5173 at 1440x900, browser zoom 100%.
+Open http://127.0.0.1:5173 in Chrome at **1920×1080, zoom 100%**, full screen (F11).
+Every page opens in under 0.1 s once the API has started. Fonts are bundled, so no internet is needed.
 
-## Say this up front (one sentence)
-"The headline series is a simulator that validates the statistical engine; real fare
-observations plug in through a provenance-checked import."  Saying it first is what
-keeps the rest of the demo credible.
+## One sentence to say first
+"What you see runs on simulated fares, so we can prove the method against a known answer.
+Real fares plug in through a provenance-checked import and are never mixed in."
 
 ## Shot list
-| # | Page | Show | Say |
-|---|---|---|---|
-| 1 | Overview | 7-day average, the grey daily line, the 95% band, the basis toggle, Download CSV | "A daily index with its uncertainty, in total-fare and base-fare form, exportable for an NSO analyst." |
-| 2 | Overview | Contributions table | "Every move is explainable by route." |
-| 3 | Lead time | Premium bar chart, elasticity card | "Booking a day out costs about twice a month out; the surface, not a single price." |
-| 4 | Sources | Registry: *configured* vs *observed* | "Health is only ever what a collector actually saw. Blocks are detected, never bypassed." |
-| 5 | Validation | Recovered vs truth, then the outage stress test | "The engine recovers a known truth; when the priciest source disappears, the matched design barely moves and a plain average does." |
-| 6 | Validation | Section 2, "How to add real observations" | "Real data enters here, with provenance. That is the production path." |
-| 7 | Terminal | `curl -H "X-API-Key: ..." localhost:8833/api/v1/index/national` | "The same data, as the NSO/RBI API." |
-
-## Optional: show a real "detected, not bypassed" moment
-Only on your own machine, once, and only if you accept hitting a public site:
-```bash
-pip install playwright && playwright install chromium
-AIRIS_ENABLE_LIVE_COLLECT=1 python -m uvicorn backend.main:app --port 8833
-```
-Then use the button on the Sources page. Expect a BLOCKED / date-unverified result.
-That *is* the demo: the system classifies the wall and carries on. Do not promise it succeeds.
+| # | Screen | Do | Say (plain language) | PS item covered |
+|---|---|---|---|---|
+| 1 | Overview | Pause on the four cards | "One number for what India pays to fly, every day, with its margin of error." | Daily index, dashboard |
+| 2 | Overview | Click **Weekly**, then **Monthly** | "The same index weekly, and monthly: the frequency CPI uses." | Daily, weekly, monthly |
+| 3 | Overview | Click **Base fare only**, then **Download CSV** | "With or without taxes, UDF and fees; downloadable for any analyst." | Base fare vs taxes |
+| 4 | Route basket | Point at the weights | "16 of the busiest routes, weighted by DGCA passenger traffic. PSD can replace the routes and weights with one file." | DGCA basket, PSD module |
+| 5 | Lead time | Booking curve, then scroll to the heatmap | "Booking one day ahead costs about twice booking 30 days ahead, and it differs by route." | Elasticity curves, sector heatmaps |
+| 6 | Data quality | The seven checks, then the fare split | "Every fare is checked. Nothing is deleted: sold-out is missing, never zero." | Cleaning, sold-out, fare components |
+| 7 | Collection & compliance | The eight cards | "Every scraping requirement in the problem statement, and how we meet it. A CAPTCHA is detected, never solved." | Scraping engine, robots.txt, rate limits |
+| 8 | Validation | The two KPI rows, then the backtest flow | "The method recovers a known truth within 0.6 points, and a website going offline does not move it. The 30-day backtest against DGCA is built and runs as soon as real fares arrive." | Testing, backtest |
+| 9 | API for NSO / RBI | Click **/index/monthly** | "The same numbers, live, for MoSPI and RBI systems." | API for NSO and RBI |
 
 ## Do not claim
-- that the index tracks real fares (no real panel is loaded),
-- that the live collectors feed the index (quotes are stored as `window_unverified`),
-- "real-time" or "AI/ML" (the nowcast is Holt smoothing),
-- that the scripted shocks are real events.
+- that APIx tracks real fares today (no real panel is loaded yet);
+- that the live collectors feed the index (quotes are stored until the departure date is confirmed on the page);
+- "AI" or "machine learning" (the projection is Holt smoothing);
+- that the simulated shocks are real events.
+
+## The two GIFs on slide 6
+`docs/deck_assets/gif1_index.gif` and `gif2_leadtime.gif` were recorded from this dashboard.
+The portal takes a PDF, which shows only the first frame of each GIF, so both open on a frame that reads as a still.
+To use your own: right-click the GIF in PowerPoint → Change Picture → From a File (size and position are kept).

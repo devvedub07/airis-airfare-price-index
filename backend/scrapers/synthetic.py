@@ -42,6 +42,32 @@ _SOURCE_BIAS = {s[0]: s[3] for s in SOURCES}
 
 AIRLINES = ["IndiGo", "Air India", "Akasa Air", "SpiceJet", "Air India Express"]
 
+# Route character, so sectors differ the way they do in practice:
+#   curve  - exponent on the booking-curve surcharge. Business trunk routes
+#            (>1) punish last-minute buyers harder; leisure routes (<1) less.
+#   season - amplitude on the seasonal cycle. Leisure routes (Goa, Srinagar)
+#            swing much more with holidays than trunk routes do.
+_ROUTE_PROFILE = {
+    "DEL-BOM": (1.22, 0.8), "BOM-DEL": (1.22, 0.8), "DEL-BLR": (1.16, 0.9),
+    "BOM-BLR": (1.18, 0.8), "DEL-HYD": (1.06, 1.0), "DEL-CCU": (1.00, 1.1),
+    "DEL-MAA": (1.02, 1.0), "BOM-CCU": (0.96, 1.1), "BLR-MAA": (1.10, 0.7),
+    "DEL-GOI": (0.80, 1.9), "BOM-GOI": (0.84, 1.8), "DEL-PNQ": (1.12, 0.8),
+    "BLR-HYD": (1.12, 0.7), "DEL-AMD": (1.05, 0.9), "DEL-SXR": (0.76, 2.2),
+    "DEL-IXC": (0.95, 1.0),
+}
+
+# Data defects a real scrape produces. The simulator injects each of them at a
+# small rate so every cleaning rule is exercised (and visible on the Data
+# quality page); none of them may reach the index.
+DEFECTS = {
+    "duplicate_listing": 0.030,   # OTA lists the same itinerary twice (per search)
+    "cancelled": 0.004,           # flight cancelled after listing (per search)
+    "missing_price": 0.003,       # price element failed to parse (per itinerary)
+    "price_glitch": 0.0015,       # a banner price (e.g. Rs 99) read as the fare
+    "broken_split": 0.0015,       # components do not add up to the total
+}
+FLEXI_SHARE, FLEXI_PREMIUM = 0.18, 1.14
+
 # Narrative shocks the demo can point at on the chart.
 EVENTS = [
     # (start_offset_days, duration_days, multiplier, label)
@@ -72,12 +98,12 @@ class SyntheticSource(FareSource):
         return math.exp(0.06 * t / 365.0)
 
     @staticmethod
-    def _seasonality(d: date) -> float:
+    def _seasonality(d: date, amp: float = 1.0) -> float:
         """Two peaks: May-June school holidays, Oct-Dec festive + winter."""
         doy = d.timetuple().tm_yday
-        return (1.0
-                + 0.085 * math.sin(2 * math.pi * (doy - 80) / 365.0)
-                + 0.055 * math.sin(4 * math.pi * (doy - 40) / 365.0))
+        return (1.0 + amp * (
+                0.085 * math.sin(2 * math.pi * (doy - 80) / 365.0)
+                + 0.055 * math.sin(4 * math.pi * (doy - 40) / 365.0)))
 
     @staticmethod
     def _dow(d: date) -> float:
@@ -105,10 +131,11 @@ class SyntheticSource(FareSource):
         bias, flash sales, inventory noise, connection and red-eye mix).
         """
         base_fare = _ROUTE_MAP[route_code][6]
+        curve, season = _ROUTE_PROFILE.get(route_code, (1.0, 1.0))
         return (base_fare
-                * _WINDOW_SURCHARGE[booking_window]
+                * _WINDOW_SURCHARGE[booking_window] ** curve
                 * cls._trend(t)
-                * cls._seasonality(departure_date)
+                * cls._seasonality(departure_date, season)
                 * cls._dow(departure_date)
                 * cls._event(t))
 
@@ -163,9 +190,20 @@ class SyntheticSource(FareSource):
             hour = int(self.rng.integers(5, 23))
             if hour < 7 or hour > 21:
                 fare *= 0.93            # red-eye discount
+            fare_type = "SAVER"
+            if self.rng.random() < FLEXI_SHARE:
+                fare_type, fare = "FLEXI", fare * FLEXI_PREMIUM
             total = round(float(fare), 0)
             parts = self._split_components(route_code, total) or {}
             airline = str(self.rng.choice(AIRLINES))
+            # injected defects (see DEFECTS)
+            u = self.rng.random()
+            if u < DEFECTS["missing_price"]:
+                total, parts = None, {}
+            elif u < DEFECTS["missing_price"] + DEFECTS["price_glitch"]:
+                total, parts = 99.0, {}
+            elif u < DEFECTS["missing_price"] + DEFECTS["price_glitch"] + DEFECTS["broken_split"] and parts:
+                parts = {**parts, "taxes": round(parts["taxes"] + 1500.0, 2)}
             quotes.append(RawQuote(
                 route_code=route_code,
                 collection_date=collection_date,
@@ -183,13 +221,29 @@ class SyntheticSource(FareSource):
                 depart_hour=hour,
                 airline=airline,
                 flight_number=f"{airline[:2].upper()}{int(self.rng.integers(100, 999))}",
+                fare_type=fare_type,
                 data_mode="CONTROLLED",
                 availability="AVAILABLE",
                 source_type="SIMULATOR",
             ))
 
+        if quotes and self.kind == "OTA" and self.rng.random() < DEFECTS["duplicate_listing"]:
+            dup = quotes[int(self.rng.integers(0, len(quotes)))]
+            quotes.append(RawQuote(**{**dup.__dict__, "meta": dict(dup.meta or {})}))
+
         if self.rng.random() < 0.015:
             return []
+        if self.rng.random() < DEFECTS["cancelled"]:
+            q = quotes[0] if quotes else None
+            return [RawQuote(
+                route_code=route_code, collection_date=collection_date,
+                departure_date=departure_date, booking_window=booking_window,
+                days_ahead=days_ahead, source_code=self.code, source_kind=self.kind,
+                fare=None, airline=q.airline if q else None,
+                flight_number=q.flight_number if q else None,
+                availability="CANCELLED", collection_status="CANCELLED",
+                data_mode="CONTROLLED", source_type="SIMULATOR",
+            )]
         if self.rng.random() < 0.02:
             return [RawQuote(
                 route_code=route_code,

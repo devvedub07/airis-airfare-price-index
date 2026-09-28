@@ -8,16 +8,19 @@ import Methodology from "./pages/Methodology.jsx";
 import Sources from "./pages/Sources.jsx";
 import Validation from "./pages/Validation.jsx";
 import Diagnostics from "./pages/Diagnostics.jsx";
+import ApiPage from "./pages/ApiPage.jsx";
 
+// Order follows the demo: the number, what it is made of, how it is made, and why to trust it.
 const NAV = [
   { to: "/", idx: "01", label: "Overview", end: true },
-  { to: "/diagnostics", idx: "02", label: "Lead time" },
-  { to: "/sources", idx: "03", label: "Sources" },
-  { to: "/validation", idx: "04", label: "Validation" },
-  { to: "/routes", idx: "05", label: "Route basket" },
-  { to: "/alerts", idx: "06", label: "Surge alerts" },
-  { to: "/quality", idx: "07", label: "Data quality" },
-  { to: "/methodology", idx: "08", label: "Methodology" },
+  { to: "/routes", idx: "02", label: "Route basket" },
+  { to: "/diagnostics", idx: "03", label: "Lead time" },
+  { to: "/quality", idx: "04", label: "Data quality" },
+  { to: "/sources", idx: "05", label: "Collection & compliance" },
+  { to: "/validation", idx: "06", label: "Validation" },
+  { to: "/nso-api", idx: "07", label: "API for NSO / RBI" },
+  { to: "/alerts", idx: "08", label: "Surge alerts" },
+  { to: "/methodology", idx: "09", label: "Methodology" },
 ];
 
 export default function App() {
@@ -25,9 +28,12 @@ export default function App() {
     <div className="shell">
       <aside className="rail">
         <div>
-          <div className="rail-brand">airis</div>
+          <div className="rail-brand">
+            AIRIS
+            <span className="tag">APIx · INDIA</span>
+          </div>
           <div className="rail-subbrand">
-            Measurement layer for SIH26056 — airfare observations to official CPI, not a travel app
+            A daily airfare index for India, built to augment the CPI. SIH26056 · MoSPI
           </div>
         </div>
         <nav className="rail-nav">
@@ -45,20 +51,21 @@ export default function App() {
         </nav>
         <div className="rail-foot">
           <span className="pulse-dot" />
-          Jury path: Overview → Lead time → Sources → Validation
+          Demo data: simulated fares
           <br />
-          SIH 2026 · MoSPI DIID
+          Team Alter Tides · SIH 2026
         </div>
       </aside>
       <main className="content">
         <Routes>
           <Route path="/" element={<Overview />} />
+          <Route path="/routes" element={<RoutesPage />} />
           <Route path="/diagnostics" element={<Diagnostics />} />
+          <Route path="/quality" element={<Quality />} />
           <Route path="/sources" element={<Sources />} />
           <Route path="/validation" element={<Validation />} />
-          <Route path="/routes" element={<RoutesPage />} />
+          <Route path="/nso-api" element={<ApiPage />} />
           <Route path="/alerts" element={<Alerts />} />
-          <Route path="/quality" element={<Quality />} />
           <Route path="/methodology" element={<Methodology />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

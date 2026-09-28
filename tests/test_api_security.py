@@ -91,3 +91,35 @@ def test_export_csv_carries_mode_and_basis_in_the_filename(client, monkeypatch):
     j = client.get("/api/v1/index/national/export?format=json").json()
     assert j["data_mode"] == "CONTROLLED" and len(j["series"]) == 3
     assert client.get("/api/index/national/export?format=xml").status_code == 422
+
+
+def test_quality_reports_funnel_components_and_sources_list_safeguards(client):
+    q = client.get("/api/quality").json()
+    assert {"funnel", "components", "fare_class"} <= set(q)
+    s = client.get("/api/sources").json()
+    needs = {x["need"] for x in s["safeguards"]}
+    for n in ("JavaScript-rendered pages", "Dynamic CAPTCHAs and anti-bot", "IP rotation",
+              "Session management", "Rate limiting", "robots.txt and terms of service"):
+        assert n in needs
+
+
+def test_weekly_and_monthly_follow_the_daily_series_for_both_bases(client):
+    from datetime import date, timedelta
+    from backend.db import IndexValue, SessionLocal, init_db
+    init_db()
+    s = SessionLocal()
+    s.query(IndexValue).delete()
+    for key in ("ALL", "BASE_FARE"):
+        for i in range(70):
+            s.add(IndexValue(period=date(2026, 6, 1) + timedelta(days=i), level="NATIONAL",
+                             key=key, index_value=100 + (i // 30) * 10, n_quotes=10,
+                             coverage_pct=100.0, data_mode="CONTROLLED"))
+    s.commit()
+    s.close()
+    for basis in ("fare", "base_fare"):
+        m = client.get(f"/api/v1/index/monthly?basis={basis}").json()["series"]
+        assert [round(x["index_value"]) for x in m] == [100, 110, 120]   # June, July, Aug (partial)
+        july = (30 * 110 + 120) / 31          # 1-30 July at 110, 31 July at 120
+        assert abs(m[1]["change_pct"] - (july / 100 - 1) * 100) < 1e-9
+        w = client.get(f"/api/index/weekly?basis={basis}").json()["series"]
+        assert all(date.fromisoformat(x["date"]).weekday() == 0 for x in w)   # weeks start Monday

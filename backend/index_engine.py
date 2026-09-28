@@ -438,7 +438,7 @@ def day_contributions(routes_df: pd.DataFrame) -> pd.DataFrame:
 def weekly_index(nat: pd.DataFrame) -> pd.DataFrame:
     d = nat.copy()
     d["collection_date"] = pd.to_datetime(d["collection_date"])
-    d["week"] = d["collection_date"].dt.to_period("W-MON").dt.start_time
+    d["week"] = d["collection_date"].dt.to_period("W-SUN").dt.start_time   # Monday-Sunday weeks
     out = d.groupby("week", as_index=False).agg(
         index_value=("index_value", "mean"),
         n_quotes=("n_quotes", "sum"),

@@ -12,6 +12,9 @@ Scraped fares are dirty in four specific ways, and each gets its own rule:
                           audit but excluded from the index by a
                           Median-Absolute-Deviation filter within each
                           (date, route, booking-window) cell.
+  3a. No price         -> sold out, cancelled, or a price the collector failed
+                          to read (`sold_out` / `cancelled` / `missing_price`).
+                          Missing, never zero.
   4. Duplicates        -> the same itinerary listed twice by one OTA in the same
                           collection cell. The key is the full itinerary identity
                           (source, route, collection date, departure, window,
@@ -103,8 +106,15 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
     if "availability" not in df.columns:
         df["availability"] = "AVAILABLE"
 
-    sold = df["availability"].isin(["SOLD_OUT", "CANCELLED", "UNAVAILABLE"]) | df["fare"].isna()
+    # No price is never a price of zero. Three different reasons, kept apart
+    # because they mean different things to a statistician: sold out (demand),
+    # cancelled (supply), and a price we failed to read (our collector).
+    cancelled = df["availability"].eq("CANCELLED")
+    sold = df["availability"].isin(["SOLD_OUT", "UNAVAILABLE"])
+    missing = ~cancelled & ~sold & df["fare"].isna()
     df.loc[sold, ["is_valid", "reject_reason"]] = [False, "sold_out"]
+    df.loc[cancelled, ["is_valid", "reject_reason"]] = [False, "cancelled"]
+    df.loc[missing, ["is_valid", "reject_reason"]] = [False, "missing_price"]
     zero_sold = df["availability"].eq("SOLD_OUT") & df["fare"].notna() & (df["fare"] == 0)
     df.loc[zero_sold, "is_valid"] = False
     df.loc[zero_sold, "reject_reason"] = "sold_out"

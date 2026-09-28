@@ -1,10 +1,10 @@
 """Scheduled / on-demand collection.
 
 Design
-  * A rotating panel: each day a fixed number of (route x booking window)
-    cells is sampled from the whole basket, advancing deterministically so the
-    full basket is covered every len(cells)/budget days. This keeps request
-    volume polite while still measuring the whole design.
+  * The whole basket every day: 16 routes x 5 booking windows = 80 searches
+    per source, one at a time, at most one every 2.5 s (about 3.5 minutes per
+    airline per day). If a source asks for less, a smaller budget turns this
+    into a rotating panel that still covers the basket every cells/budget days.
   * Every observation is appended to data/live/observations.csv. That file is
     the durable record (the database is rebuilt from it), which is what lets a
     stateless scheduler like GitHub Actions accumulate a real series.
@@ -32,7 +32,7 @@ from ..timeutil import utcnow
 log = logging.getLogger("airis.collect")
 
 ADAPTERS = {"INDIGO": PolicyAwareLiveSource, "AKASA": PolicyAwareAkasaSource}
-DEFAULT_BUDGET = 6              # cells per source per day
+DEFAULT_BUDGET = 80             # cells per source per day: the full 16 x 5 basket
 FAILURE_HEALTH = {"SOURCE_ERROR", "PARSING_ERROR", "NETWORK_ERROR", "JS_REQUIRED"}
 
 LIVE_COLUMNS = [
