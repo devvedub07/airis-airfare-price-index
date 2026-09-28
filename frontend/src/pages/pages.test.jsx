@@ -41,7 +41,7 @@ const wrap = (ui) => render(<MemoryRouter>{ui}</MemoryRouter>);
 describe("demo pages render real API payloads", () => {
   it("Overview: headline, margin of error, and a working frequency switch", async () => {
     wrap(<Overview />);
-    await waitFor(() => expect(screen.getByText(/APIx today/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Index today/)).toBeTruthy());
     expect(screen.getByText(/Margin of error/)).toBeTruthy();
     const daily = screen.getByRole("button", { name: "Daily" });
     expect(daily.getAttribute("aria-pressed")).toBe("true");
@@ -68,7 +68,7 @@ describe("demo pages render real API payloads", () => {
     wrap(<Validation />);
     await waitFor(() => expect(screen.getByText(/Does the method recover a known truth/)).toBeTruthy());
     expect(screen.getByText(/Stress test: a website disappears/)).toBeTruthy();
-    expect(screen.getByText(/Backtest module: APIx against DGCA and MoSPI/)).toBeTruthy();
+    expect(screen.getByText(/Backtest module: the index against DGCA and MoSPI/)).toBeTruthy();
     expect(screen.getByText(/Runs on real fares only/)).toBeTruthy();
   });
 

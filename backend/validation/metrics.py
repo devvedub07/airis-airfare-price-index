@@ -1,4 +1,4 @@
-"""Validation: monthly APX vs official series. Never unpacks monthly into daily quotes."""
+"""Validation: monthly AIRIS index vs official series. Never unpacks monthly into daily quotes."""
 
 from __future__ import annotations
 

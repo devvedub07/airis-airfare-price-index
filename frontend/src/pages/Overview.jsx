@@ -73,7 +73,7 @@ export default function Overview() {
   }, [daily, agg, freq]);
 
   if (error) {
-    return <PageError eyebrow="AIRIS · Overview" title="Airfare Price Index (APIx)" error={error} />;
+    return <PageError eyebrow="AIRIS · Overview" title="Airfare Price Index" error={error} />;
   }
   if (!daily) return <div className="state-msg" role="status">Loading the index…</div>;
 
@@ -88,7 +88,7 @@ export default function Overview() {
     <>
       <div className="page-head">
         <div className="page-eyebrow">AIRIS · National headline</div>
-        <h1 className="page-title">Airfare Price Index (APIx)</h1>
+        <h1 className="page-title">Airfare Price Index</h1>
         <p className="page-dek" style={{ maxWidth: "78ch" }}>
           One number for what India pays to fly, updated every day. It follows 16 of the busiest
           domestic routes at 5 booking horizons (1 to 45 days ahead), weighted by how many people fly
@@ -99,7 +99,7 @@ export default function Overview() {
 
       <div className="kpis">
         <div className="kpi accent">
-          <span className="k-label">APIx today ({fmt(L.date)})</span>
+          <span className="k-label">Index today ({fmt(L.date)})</span>
           <span className="k-value big">{L.index_value.toFixed(1)}</span>
           <span className="k-sub">7-day average {last.index_7d?.toFixed(1) ?? "n/a"} · base period = 100</span>
         </div>
@@ -150,7 +150,7 @@ export default function Overview() {
               <>
                 <Area type="monotone" dataKey="band" name="95% margin of error" stroke="none"
                       fill="var(--slate)" fillOpacity={0.16} isAnimationActive={false} />
-                <Line type="monotone" dataKey="index_value" name="Daily APIx" stroke="var(--ink-300)"
+                <Line type="monotone" dataKey="index_value" name="Daily index" stroke="var(--ink-300)"
                       strokeWidth={1} dot={false} isAnimationActive={false} />
                 <Line type="monotone" dataKey="index_7d" name="7-day average" stroke="var(--ink-900)"
                       strokeWidth={2.4} dot={false} isAnimationActive={false} />
@@ -159,7 +159,7 @@ export default function Overview() {
               </>
             ) : (
               <>
-                <Bar dataKey="index_value" name={freq === "weekly" ? "Weekly APIx" : "Monthly APIx (CPI frequency)"}
+                <Bar dataKey="index_value" name={freq === "weekly" ? "Weekly index" : "Monthly index (CPI frequency)"}
                      fill="var(--slate)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
                 <Line type="monotone" dataKey="index_value" name="trend" stroke="var(--ink-900)" strokeWidth={1.6}
                       dot={false} legendType="none" isAnimationActive={false} />
@@ -170,7 +170,7 @@ export default function Overview() {
         <p className="panel-note" style={{ marginTop: 10, marginBottom: 0 }}>
           {freq === "daily"
             ? "The grey daily line has a weekly rhythm (Friday and Sunday flights cost more); the black 7-day average is the readable trend. The shaded band is the sampling margin of error."
-            : `${freq === "weekly" ? "Weekly" : "Monthly"} APIx is the average of the daily index over the ${freq === "weekly" ? "Monday to Sunday week" : "calendar month, the frequency at which CPI is published"}.`}
+            : `${freq === "weekly" ? "Weekly" : "Monthly"} index is the average of the daily index over the ${freq === "weekly" ? "Monday to Sunday week" : "calendar month, the frequency at which CPI is published"}.`}
           {basis === "base_fare" && " Base fare excludes taxes, the airport user-development fee (UDF) and convenience fees."}
         </p>
       </div>
@@ -196,14 +196,14 @@ export default function Overview() {
           </div>
         )}
         <div className="panel">
-          <div className="panel-title">How APIx feeds the CPI</div>
+          <div className="panel-title">How the index feeds the CPI</div>
           <p className="panel-note">
-            The monthly APIx is a drop-in price relative for the CPI item <code>07.3.3.1.2.01 Airfare</code>.
+            The monthly index is a drop-in price relative for the CPI item <code>07.3.3.1.2.01 Airfare</code>.
             Its effect on headline inflation is the item weight times the airfare change.
           </p>
           <table className="data">
             <tbody>
-              <tr><td>APIx year-on-year change</td><td className="num">{signed(daily.cpi_contribution?.yoy_pct ?? null)}</td></tr>
+              <tr><td>Index year-on-year change</td><td className="num">{signed(daily.cpi_contribution?.yoy_pct ?? null)}</td></tr>
               <tr><td>Airfare weight in CPI (set by MoSPI; demo value)</td><td className="num">{daily.cpi_contribution?.weight_pct}%</td></tr>
               <tr><td>Contribution to headline CPI, year on year</td><td className="num">{daily.cpi_contribution?.contribution_pp ?? "n/a"} pp</td></tr>
             </tbody>

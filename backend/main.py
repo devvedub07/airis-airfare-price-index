@@ -385,13 +385,13 @@ def national_export(
 
 @router.get("/index/weekly")
 def weekly(data_mode: str = Query("CONTROLLED"), basis: str = Query("fare")):
-    """Weekly APIx: mean of the daily index over Monday-Sunday weeks."""
+    """Weekly index: mean of the daily index over Monday-Sunday weeks."""
     return _level_series("WEEKLY", data_mode, basis)
 
 
 @router.get("/index/monthly")
 def monthly(data_mode: str = Query("CONTROLLED"), basis: str = Query("fare")):
-    """Monthly APIx: mean of the daily index over the calendar month (the CPI frequency)."""
+    """Monthly index: mean of the daily index over the calendar month (the CPI frequency)."""
     return _level_series("MONTHLY", data_mode, basis)
 
 

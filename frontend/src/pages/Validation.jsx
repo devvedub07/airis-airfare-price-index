@@ -32,7 +32,7 @@ export default function Validation() {
   const STEPS = [
     ["Collect daily", "80 route × horizon prices per source, every morning", "Automated"],
     ["Clean & index", "Seven checks, then the two-tier index with its margin of error", "Automated"],
-    ["Average to months", "Daily APIx averaged to the calendar month DGCA and CPI use", "Automated"],
+    ["Average to months", "Daily index averaged to the calendar month DGCA and CPI use", "Automated"],
     ["Compare with benchmarks", "DGCA average fare and MoSPI CPI airfare, month by month", "Benchmarks loaded"],
     ["Backtest report", "Error, correlation and direction agreement, published beside the index", "Automated"],
   ];
@@ -44,8 +44,8 @@ export default function Validation() {
         <h1 className="page-title">Can the number be trusted?</h1>
         <p className="page-dek" style={{ maxWidth: "84ch" }}>
           Two separate questions. First: does the method recover the right answer when we know what it is?
-          That is tested below on simulated fares with a known truth. Second: does APIx track real fares?
-          That is the backtest module, which compares APIx built from real fares with DGCA and MoSPI.
+          That is tested below on simulated fares with a known truth. Second: does the index track real fares?
+          That is the backtest module, which compares the index built from real fares with DGCA and MoSPI.
         </p>
       </div>
       <DataModeBanner />
@@ -62,7 +62,7 @@ export default function Validation() {
           <span className="k-value">{m.ci95_coverage_pct}%</span>
           <span className="k-sub">of days, against a nominal 95%: reported as measured</span></div>
         <div className="kpi"><span className="k-label">A whole website goes offline</span>
-          <span className="k-value">{st?.matched?.outage_shift != null ? `${st.matched.outage_shift >= 0 ? "+" : ""}${st.matched.outage_shift.toFixed(2)}` : "n/a"}</span>
+          <span className="k-value">{st?.matched?.outage_shift != null ? (Math.abs(st.matched.outage_shift) < 0.005 ? "0.00" : st.matched.outage_shift.toFixed(2)) : "n/a"}</span>
           <span className="k-sub">points of index shift (a plain average shifts {st?.pooled?.outage_shift?.toFixed(2)})</span></div>
       </div>
 
@@ -108,7 +108,7 @@ export default function Validation() {
         )}
       </div>
 
-      <div className="section-title"><span className="n">02</span>Backtest module: APIx against DGCA and MoSPI</div>
+      <div className="section-title"><span className="n">02</span>Backtest module: the index against DGCA and MoSPI</div>
       <div className="flow">
         {STEPS.map(([h, p, lab], i) => (
           <div className="step" key={h}>
@@ -123,7 +123,7 @@ export default function Validation() {
         {bench && mospi && (
           <div className="panel" style={{ marginTop: 0 }}>
             <div className="panel-title">The public benchmarks already agree with each other</div>
-            <p className="panel-note">Same period, March 2025 to June 2026. These are the series the backtest compares APIx against.</p>
+            <p className="panel-note">Same period, March 2025 to June 2026. These are the series the backtest compares the index against.</p>
             <div className="kpis" style={{ gridTemplateColumns: "1fr 1fr", marginBottom: 8 }}>
               <div className="kpi"><span className="k-label">DGCA average airfare, 72 sectors</span>
                 <span className="k-value up">+{bench.change_pct}%</span>
@@ -138,7 +138,7 @@ export default function Validation() {
         <div className="panel" style={{ marginTop: 0 }}>
           <div className="panel-title">Runs on real fares only</div>
           <p className="panel-note">
-            The backtest compares APIx built from real collected fares with the official monthly figures. Simulated
+            The backtest compares the index built from real collected fares with the official monthly figures. Simulated
             fares test the engine (section 01) and never enter the backtest.
           </p>
           <table className="data">

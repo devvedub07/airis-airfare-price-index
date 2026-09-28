@@ -30,7 +30,7 @@ export default function App() {
         <div>
           <div className="rail-brand">
             AIRIS
-            <span className="tag">APIx · INDIA</span>
+            <span className="tag">AIRFARE PRICE INDEX</span>
           </div>
           <div className="rail-subbrand">
             A daily airfare index for India, built to augment the CPI. SIH26056 · MoSPI

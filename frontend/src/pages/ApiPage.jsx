@@ -2,9 +2,9 @@ import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 
 const ENDPOINTS = [
-  ["/index/national", "Daily APIx with 95% margin, month-on-month and year-on-year"],
-  ["/index/weekly", "Weekly APIx (Monday to Sunday average)"],
-  ["/index/monthly", "Monthly APIx, the CPI frequency"],
+  ["/index/national", "Daily index with 95% margin, month-on-month and year-on-year"],
+  ["/index/weekly", "Weekly index (Monday to Sunday average)"],
+  ["/index/monthly", "Monthly index, the CPI frequency"],
   ["/index/national/export?format=csv", "The daily series as a CSV file"],
   ["/basket", "Routes, weights and who issued them (DGCA or PSD)"],
   ["/lead-time", "Booking-curve premiums and elasticity, by route"],
@@ -45,7 +45,7 @@ export default function ApiPage() {
         <h1 className="page-title">The same numbers, for other systems</h1>
         <p className="page-dek" style={{ maxWidth: "82ch" }}>
           Everything on this dashboard comes from a versioned REST API under <code>/api/v1</code>, so MoSPI,
-          RBI or any analyst can pull APIx straight into their own tools. When a key is configured, every call
+          RBI or any analyst can pull the index straight into their own tools. When a key is configured, every call
           needs it; the key never reaches the browser.
         </p>
       </div>

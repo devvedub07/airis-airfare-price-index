@@ -168,7 +168,7 @@ Nine screens, in demo order. Fonts are bundled, so the dashboard looks the same 
 
 | Page | What it shows |
 |---|---|
-| **Overview** | APIx today, month-on-month, year-on-year and the 95% margin; Daily / Weekly / Monthly and Total / Base-fare switches; CSV and JSON download; what moved the index; how APIx feeds the CPI |
+| **Overview** | Index today, month-on-month, year-on-year and the 95% margin; Daily / Weekly / Monthly and Total / Base-fare switches; CSV and JSON download; what moved the index; how APIx feeds the CPI |
 | **Route basket** | The 16 routes, their DGCA passenger weights (20.4 lakh passengers a month), and the one-file PSD override |
 | **Lead time** | The booking curve (fare at T+1 … T+45 vs T+30), elasticity, and two sector heatmaps with city names |
 | **Data quality** | The seven checks and how many fares each held back; the fare split into base fare, taxes, UDF and convenience fee; fare class; the run log |
@@ -284,7 +284,7 @@ Relevant because the intended operator is a government statistical agency:
 
 Stated plainly, because an official statistic is judged on what it admits:
 
-- **The demo series is simulated**, so the engine can be graded against a known answer. The backtest module compares APIx built from real fares with DGCA and MoSPI (see *Data modes*).
+- **The demo series is simulated**, so the engine can be graded against a known answer. The backtest module compares the index built from real fares with DGCA and MoSPI (see *Data modes*).
 - **Route weights are passenger shares** (mean of 24 published DGCA city-pair months) unless the PSD supplies its own. Passenger shares are not expenditure shares; booking-window weights remain illustrative.
 - **The CPI airfare weight (0.15%) is a placeholder**, configurable so MoSPI can supply the official value.
 - **Standard errors are approximate.** They omit weight and coverage uncertainty; in simulation the nominal 95% band covers the truth on about 90% of days.

@@ -29,7 +29,7 @@ CONTACT_URL = os.environ.get(
     "https://github.com/devvedub07/airis-airfare-price-index",
 )
 STAT_USER_AGENT = (
-    f"AIRIS-APX/1.0 (SIH26056 statistical collection for MoSPI; {CONTACT_URL})"
+    f"AIRIS/1.0 (SIH26056 statistical collection for MoSPI; {CONTACT_URL})"
 )
 
 # CONTROLLED       - the structural simulator. Engine validation only.

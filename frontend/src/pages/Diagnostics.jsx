@@ -171,7 +171,7 @@ export default function Diagnostics() {
 
       <div className="panel">
         <div className="panel-title">Sector heatmap: route index, last {heat.dates.length} days</div>
-        <p className="panel-note">Each route's own APIx (base period = 100). Darker = higher. Range {heat.lo?.toFixed(0)} to {heat.hi?.toFixed(0)}.</p>
+        <p className="panel-note">Each route's own index (base period = 100). Darker = higher. Range {heat.lo?.toFixed(0)} to {heat.hi?.toFixed(0)}.</p>
         <div className="hm" style={{ gridTemplateColumns: `220px repeat(${heat.dates.length}, minmax(0, 1fr))` }}>
           <span />
           {heat.dates.map((d) => <span key={d} className="h">{d.slice(8)}</span>)}

@@ -19,7 +19,7 @@ def test_indigo_search_html_is_disallowed():
 
 def test_vendored_indigo_snapshot_allows_booking_when_live_unread():
     url = "https://www.goindigo.in/booking/flight-select?origin=DEL&destination=BOM"
-    result = apply_snapshot(url, "AIRIS-APX/1.0", "live unread")
+    result = apply_snapshot(url, "AIRIS/1.0", "live unread")
     assert result["snapshot"] is True
     assert result["allowed"] is True
     assert result["unread"] is False
@@ -34,7 +34,7 @@ Sitemap: https://www.akasaair.com/sitemap.xml
 
 def test_vendored_akasa_snapshot_allows_homepage_when_live_unread():
     url = "https://www.akasaair.com/"
-    result = apply_snapshot(url, "AIRIS-APX/1.0", "live unread")
+    result = apply_snapshot(url, "AIRIS/1.0", "live unread")
     assert result["snapshot"] is True
     assert result["allowed"] is True
     assert result["unread"] is False
@@ -42,7 +42,7 @@ def test_vendored_akasa_snapshot_allows_homepage_when_live_unread():
 
 def test_vendored_assets_snapshot_allows_fare_sheet_when_robots_403():
     url = "https://assets.akasaair.com/f/159922/x/c1ce86c83e/fare-sheet-akasa-air.pdf"
-    result = apply_snapshot(url, "AIRIS-APX/1.0", "HTTP 403")
+    result = apply_snapshot(url, "AIRIS/1.0", "HTTP 403")
     assert result["snapshot"] is True
     assert result["allowed"] is True
     assert result["unread"] is False
