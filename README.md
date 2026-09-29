@@ -231,7 +231,9 @@ airis-airfare-price-index/
 │   ├── panels/              real panels + provenance (yours)
 │   └── live/observations.csv   append-only collection log the database is rebuilt from
 ├── docs/methodology.md      the mathematical writeup
-├── docs/build_deck.py       builds the SIH idea deck on the official template (docs/deck_assets/ = screenshot + 2 GIFs)
+├── docs/build_diagrams.py   draws the deck diagrams (workflow, architecture, stack, risks, viability)
+├── docs/build_deck.py       builds the SIH idea deck on the official template
+├── docs/build_details.py    the 'More details' PDF · docs/build_report.py the monthly report PDF
 ├── docs/DEMO.md             the demo-video script, shot by shot
 └── tests/                   pytest (engine, cleaning, ingest, security, jobs, registry, ...)
 ```

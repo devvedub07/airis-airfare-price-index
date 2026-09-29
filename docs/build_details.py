@@ -43,7 +43,7 @@ h2 { font-size: 22px; margin: 0 0 10px; color: #1f3a6e; }
 .row { display: flex; gap: 12px; }
 .card { flex: 1; border-radius: 14px; padding: 13px 15px; background: #f4f7fb; border: 1.5px solid #d9e3ef; }
 .card img { width: 42px; height: 42px; float: left; margin: 0 10px 4px 0; }
-.card h3 { margin: 2px 0 4px; font-size: 15px; color: #1f3a6e; }
+.card h3 { border-left: 4px solid #E8871E; padding-left: 8px; margin: 2px 0 6px; font-size: 15px; color: #1f3a6e; }
 .card p { margin: 0; font-size: 12.5px; line-height: 1.45; color: #3b4755; }
 .big { font-size: 30px; font-weight: 700; color: #1f3a6e; line-height: 1.05; }
 .vs { display: grid; grid-template-columns: 1fr 44px 1fr; gap: 0; align-items: stretch; margin-top: 12px; }
@@ -68,7 +68,7 @@ h2 { font-size: 22px; margin: 0 0 10px; color: #1f3a6e; }
 .src { font-size: 10.5px; color: #3b4755; line-height: 1.5; } .src b { color: #1f3a6e; }
 .note { font-size: 10.5px; color: #6b7785; }
 """
-    ic = lambda n: f'<img src="{uri("icons/" + n + ".png")}">'  # noqa: E731
+    ic = lambda n: ""  # noqa: E731  (no pictograms: plain, mature cards)
 
     page1 = f"""
 <div class="page">
@@ -85,7 +85,7 @@ h2 { font-size: 22px; margin: 0 0 10px; color: #1f3a6e; }
     <div class="today"><span class="pill" style="background:#ddd">TODAY (CPI airfare)</span><ul>
       <li>Collected by hand, once a month</li><li>From a limited set of outlets and ticket offices</li>
       <li>Booking time not controlled</li><li>One total price, no breakdown</li><li>Hard to trace a number back to its fares</li></ul></div>
-    <div class="arrow">➜</div>
+    <div class="arrow"></div>
     <div class="airis"><span class="pill" style="background:#2e7d4f;color:#fff">WITH AIRIS</span><ul>
       <li><b>Every day</b>, automatically</li><li><b>The online channel</b> where tickets are actually sold</li>
       <li><b>5 fixed booking horizons</b>, 1 to 45 days ahead</li><li><b>Base fare split</b> from taxes, UDF and convenience fee</li>
@@ -132,16 +132,16 @@ h2 { font-size: 22px; margin: 0 0 10px; color: #1f3a6e; }
     <div class="card">{ic('people')}<h3>Citizens</h3><p>A public, explainable measure of what flying costs, month after month.</p></div>
   </div>
   <div class="tiles" style="margin-top:12px">
-    <div class="tile" style="background:#e3f3e8"><b style="color:#2e7d4f">🌿 Environmental</b><span>No field visits or paper forms for airfare prices.</span></div>
-    <div class="tile" style="background:#fdf1dc"><b style="color:#c76e12">💡 Economic</b><span>Early warning of fare shocks; lower cost of collection.</span></div>
-    <div class="tile" style="background:#dbe9fb"><b style="color:#1f3a6e">🤝 Social</b><span>Transparent inflation evidence and fair scrutiny of fare surges.</span></div>
+    <div class="tile" style="background:#e3f3e8"><b style="color:#2e7d4f"> Environmental</b><span>No field visits or paper forms for airfare prices.</span></div>
+    <div class="tile" style="background:#fdf1dc"><b style="color:#c76e12"> Economic</b><span>Early warning of fare shocks; lower cost of collection.</span></div>
+    <div class="tile" style="background:#dbe9fb"><b style="color:#1f3a6e"> Social</b><span>Transparent inflation evidence and fair scrutiny of fare surges.</span></div>
   </div>
   <h2 style="margin-top:16px;font-size:18px">Adoption path for MoSPI</h2>
   <div class="chev"><div style="background:#1f3a6e">1. Pilot</div><div style="background:#2f6fb5">2. Backtest</div><div style="background:#3b8fc9">3. Parallel run</div><div style="background:#2e7d4f">4. Switch</div></div>
   <div class="chevtxt"><p>30 days of live collection on the 16-route basket.</p><p>Compare with DGCA average fares and the MoSPI CPI airfare item; publish the errors.</p>
   <p>The index runs beside the manual series for 6 to 12 months.</p><p>It becomes the CPI airfare input; field staff move to verification.</p></div>
   <div class="row" style="margin-top:14px">
-    <div class="card" style="background:#fffbe6;border-color:#eadb8a"><h3>📌 Public benchmarks already line up</h3><p>Between March 2025 and June 2026, DGCA reported average fares on 72 sectors up 20.5%, and the MoSPI CPI airfare item rose 19.84%. The backtest compares AIRIS with exactly these series.</p></div>
+    <div class="card" style="background:#fffbe6;border-color:#eadb8a"><h3> Public benchmarks already line up</h3><p>Between March 2025 and June 2026, DGCA reported average fares on 72 sectors up 20.5%, and the MoSPI CPI airfare item rose 19.84%. The backtest compares AIRIS with exactly these series.</p></div>
     <div class="card" style="background:#fff"><div class="src"><b>Sources.</b> MoSPI eSankhyiki, CPI airfare item 07.3.3.1.2.01 · DGCA monthly city-pair traffic ·
       Ministry of Civil Aviation reply (July 2026) · MoSPI CPI press release, April 2026 · ILO/IMF/OECD et al. (2004) CPI Manual ·
       Cavallo and Rigobon (2016), J. of Economic Perspectives 30(2) · Collection of Statistics Act, 2008.</div></div>

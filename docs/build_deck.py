@@ -1,9 +1,6 @@
-"""Build the SIH 2026 idea deck for AIRIS on the official template (v3).
+"""Build the SIH 2026 idea deck for AIRIS on the official template.
 
     python docs/build_deck.py path/to/SIH2026.pptx docs/Alter_Tides_SIH26056_AIRIS.pptx
-
-Icons in docs/deck_assets/icons are rendered from the Noto Color Emoji font
-(Apache 2.0); no brand logos are used.
 
 Rules this deck follows (template + reviewer notes):
   * 6 slides including the title; the template's instruction slide is removed.
@@ -249,48 +246,82 @@ def big_first_run(sh, size):
     sh.text_frame.paragraphs[0].runs[0].font.size = Pt(size)
 
 
-# ------------------------------------------------------------------ v3 palette & helpers
-TEAL = RGBColor(0x1E, 0x8C, 0x8C)
-PURPLE = RGBColor(0x6B, 0x4F, 0xA0)
-F_BLUE = RGBColor(0xDB, 0xE9, 0xFB)
-F_GREEN = RGBColor(0xDF, 0xF2, 0xE5)
-F_ORANGE = RGBColor(0xFD, 0xEB, 0xD0)
-F_PURPLE = RGBColor(0xED, 0xE5, 0xFA)
-F_TEAL = RGBColor(0xD9, 0xF1, 0xF0)
-F_YELLOW = RGBColor(0xFF, 0xF3, 0xB0)
-F_PINK = RGBColor(0xFA, 0xD4, 0xE2)
-F_GREY = RGBColor(0xEE, 0xEE, 0xEE)
-ICONS = ASSETS / "icons"
+# ------------------------------------------------------------------ v4: one palette, diagrams as images
+# Template navy and blue carry the deck; saffron is the single highlight colour.
+# Diagrams are drawn separately (docs/build_diagrams.py) and placed at exact size.
+SKY = RGBColor(0xDC, 0xEA, 0xF8)
+PALE = RGBColor(0xF2, 0xF6, 0xFB)
+SAFFRON = RGBColor(0xE8, 0x87, 0x1E)
+AMBER = RGBColor(0xC7, 0x7A, 0x12)
+F_AMBER = RGBColor(0xFC, 0xE9, 0xCE)
+F_GREEN = RGBColor(0xDD, 0xF1, 0xE4)
+BLACK = RGBColor(0, 0, 0)
+DIAG = ASSETS / "diagrams"
 DETAILS_PDF = GITHUB + "/blob/main/docs/AIRIS_details.pdf"
 REPORT_PDF = GITHUB + "/blob/main/docs/reports/AIRIS_monthly_report_sample.pdf"
 METHOD_MD = GITHUB + "/blob/main/docs/methodology.md"
+DATA_DIR = GITHUB + "/tree/main/data/reference"
+ESANKHYIKI = "https://esankhyiki.mospi.gov.in"
+RFC9309 = "https://www.rfc-editor.org/rfc/rfc9309"
+HOLT = "https://doi.org/10.1016/j.ijforecast.2003.09.015"
+TOP = 1.32          # content starts below the team oval and the SIH logo
 
 
-def icon(slide, name, x, y, size):
-    return slide.shapes.add_picture(str(ICONS / f"{name}.png"), Inches(x), Inches(y), Inches(size), Inches(size))
-
-
-def pill(slide, x, y, w, h, t, fill, color=WHITE, size=12, line=None, kind=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.5):
-    return box(slide, x, y, w, h, [[(t, True, color)]], fill, size=size, line=line, kind=kind, radius=radius)
-
-
-def para_box(slide, x, y, w, h, paras, fill, edge=None, size=11, radius=0.08, anchor=MSO_ANCHOR.TOP, lw=1.25):
-    sh = shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, x, y, w, h, fill, edge, lw, radius)
-    text(slide, x + 0.1, y + 0.06, w - 0.2, h - 0.1, paras, size=size, anchor=anchor, space=4)
-    return sh
-
-
-def icon_pill(slide, x, y, w, h, t, ic_, fill, edge, size=11, color=INK):
-    sh = box(slide, x, y, w, h, [[(t, True, color)]], fill, size=size, radius=0.5, line=edge, lw=1.5,
-             align=PP_ALIGN.LEFT)
-    sh.text_frame.margin_left = Inches(h * 0.95)
-    sh.text_frame.margin_right = Inches(0.06)
-    icon(slide, ic_, x + 0.05, y + (h - h * 0.8) / 2, h * 0.8)
-    return sh
+def diagram(slide, name, x, y, w):
+    return slide.shapes.add_picture(str(DIAG / f"{name}.png"), Inches(x), Inches(y), width=Inches(w))
 
 
 def fmt_num(x):
     return "0.00" if abs(x) < 0.005 else f"{'+' if x > 0 else chr(0x2212)}{abs(x):.2f}"
+
+
+def link_run(p, t, url, size, color=BLUE, bold=True):
+    r = p.add_run()
+    r.text = t
+    r.font.size = Pt(size)
+    r.font.bold = bold
+    r.font.name = FONT
+    r.font.color.rgb = color
+    r.font.underline = True
+    r.hyperlink.address = url
+
+
+def button(slide, x, y, w, h, label_, fill, url, size=14, sub_=None, radius=0.5):
+    sh = box(slide, x, y, w, h, [], fill, radius=radius, line=None)
+    tf = sh.text_frame
+    p = tf.add_paragraph()
+    p.alignment = PP_ALIGN.CENTER
+    r = p.add_run()
+    r.text = label_
+    r.font.size, r.font.bold, r.font.name, r.font.underline = Pt(size), True, FONT, True
+    r.font.color.rgb = WHITE
+    if sub_:
+        p2 = tf.add_paragraph()
+        p2.alignment = PP_ALIGN.CENTER
+        runs(p2, [(sub_, False, WHITE)], 10)
+    if url:
+        sh.click_action.hyperlink.address = url
+    return sh
+
+
+def cell_borders(cell, color="000000", w=12700):
+    tcPr = cell._tc.get_or_add_tcPr()
+    for tag in ("a:lnL", "a:lnR", "a:lnT", "a:lnB"):
+        for old in tcPr.findall(qn(tag)):
+            tcPr.remove(old)
+        ln = tcPr.makeelement(qn(tag), {"w": str(w), "cap": "flat", "cmpd": "sng", "algn": "ctr"})
+        sf = ln.makeelement(qn("a:solidFill"), {})
+        sf.append(sf.makeelement(qn("a:srgbClr"), {"val": color}))
+        ln.append(sf)
+        ln.append(ln.makeelement(qn("a:prstDash"), {"val": "solid"}))
+        tcPr.append(ln)
+
+
+def accent_card(s, x, y, w, h, title, body, size=10.5, title_col=NAVY, bar=SAFFRON, fill=PALE):
+    shape(s, MSO_SHAPE.ROUNDED_RECTANGLE, x, y, w, h, fill, SKY, 1.0, 0.08)
+    shape(s, MSO_SHAPE.RECTANGLE, x, y + 0.08, 0.06, h - 0.16, bar, None)
+    text(s, x + 0.14, y + 0.05, w - 0.22, h - 0.1, [[(title, True, title_col)], [(body, False, INK)]],
+         size=size, space=2, anchor=MSO_ANCHOR.MIDDLE)
 
 
 # ------------------------------------------------------------------ slide 1
@@ -300,12 +331,11 @@ def slide1(s):
     label(t, [[("SMART INDIA HACKATHON 2026", True, NAVY)]], size=34)
     t.text_frame.paragraphs[0].runs[0].font.name = "Times New Roman"
     sub = by_name(s, "Subtitle 3")
-    sub.left, sub.top, sub.width, sub.height = Inches(0.4), Inches(1.0), Inches(9.8), Inches(0.62)
-    label(sub, [[("AIRIS", True, ORANGE), (": a daily Airfare Price Index for India", True, NAVY)]],
-          size=24, align=PP_ALIGN.LEFT)
+    sub.left, sub.top, sub.width, sub.height = Inches(0.4), Inches(1.02), Inches(9.8), Inches(0.55)
+    label(sub, [[("AIRIS: a daily Airfare Price Index for India", True, NAVY)]], size=22, align=PP_ALIGN.LEFT)
 
     tb = by_name(s, "TextBox 9")
-    tb.left, tb.top, tb.width, tb.height = Inches(0.4), Inches(1.72), Inches(7.0), Inches(3.05)
+    tb.left, tb.top, tb.width, tb.height = Inches(0.4), Inches(1.7), Inches(7.0), Inches(3.1)
     tf = tb.text_frame
     tf.word_wrap = True
     clear_tf(tf)
@@ -317,374 +347,232 @@ def slide1(s):
                      ("Team Name - ", TEAM)]:
         p = tf.add_paragraph()
         p.space_after = Pt(6)
-        runs(p, [(lab, True, INK), (val, False, INK)], 14 if lab != "Problem Statement Title - " else 13)
+        runs(p, [("•  ", False, INK), (lab, True, INK), (val, False, INK)], 13.5)
 
-    # team table: one font, one size, one colour; only the leader is marked
+    # plain, black-bordered table, as in the template's reference decks
     names = [f"{MEMBERS[0]} (Team Leader)"] + MEMBERS[1:]
-    rows = [[[(names[i], i == 0, INK)], [(names[i + 1], False, INK)]] for i in (0, 2, 4)]
-    gt = table(s, 0.4, 4.9, [3.5, 3.5], rows, ["Team Members", ""], size=13.5, row_h=0.5, first_bold=False)
-    gt.table.cell(0, 0).merge(gt.table.cell(0, 1))
-    c = gt.table.cell(0, 0)
-    clear_tf(c.text_frame)
-    p = c.text_frame.add_paragraph()
-    p.alignment = PP_ALIGN.CENTER
-    runs(p, [("Team Members", True, WHITE)], 14.5)
-    for r in range(1, 4):
-        for ci in range(2):
-            cc = gt.table.cell(r, ci)
-            cc.fill.solid()
-            cc.fill.fore_color.rgb = F_BLUE if r % 2 else WHITE
-            for pp in cc.text_frame.paragraphs:
-                pp.alignment = PP_ALIGN.CENTER
+    gt = s.shapes.add_table(4, 2, Inches(0.45), Inches(4.95), Inches(6.3), Inches(1.9))
+    tbl = gt.table
+    tbl.first_row = False
+    tbl.horz_banding = False
+    for ci in range(2):
+        tbl.columns[ci].width = Inches(3.15)
+    for r in range(4):
+        tbl.rows[r].height = Inches(0.475)
+    tbl.cell(0, 0).merge(tbl.cell(0, 1))
+    cells = [(0, 0, "Team Members", True)] + [(1 + i // 2, i % 2, n, False) for i, n in enumerate(names)]
+    for r, c, t_, bold in cells:
+        cell = tbl.cell(r, c)
+        cell.fill.solid()
+        cell.fill.fore_color.rgb = WHITE
+        cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+        clear_tf(cell.text_frame)
+        p = cell.text_frame.add_paragraph()
+        p.alignment = PP_ALIGN.CENTER
+        runs(p, [(t_, bold, BLACK)], 13.5 if bold else 12.5)
+    for r in range(4):
+        for c in range(2):
+            cell_borders(tbl.cell(r, c))
 
 
 # ------------------------------------------------------------------ slide 2
-STAGE = [("1", "COLLECT", BLUE, F_BLUE), ("2", "CHECK & COMPUTE", ORANGE, F_ORANGE), ("3", "PUBLISH", GREEN, F_GREEN)]
-
-
-def workflow_v3(s):
-    W, H = 2.35, 0.64
-    G = (12.63 - 4 * W) / 3
-    col = [0.35 + i * (W + G) for i in range(4)]
-    rows = [1.6, 2.7, 3.8]
-
-    def node(c, r, title, sub, stage, kind=MSO_SHAPE.ROUNDED_RECTANGLE):
-        _, _, edge, fill = STAGE[stage]
-        return box(s, col[c], rows[r], W, H, [[(title, True, INK)], [(sub, False, GREY)]], fill,
-                   size=11, kind=kind, radius=0.2, line=edge, lw=1.5)
-
-    def diamond(c, r, title, sub):
-        return box(s, col[c] + 0.1, rows[r] - 0.1, W - 0.2, H + 0.2, [[(title, True, INK)], [(sub, False, GREY)]],
-                   F_YELLOW, size=10.5, kind=MSO_SHAPE.DIAMOND, line=ORANGE, lw=1.5)
-
-    def reject(c, r, t):
-        y = rows[r] + H + 0.12
-        arrow(s, col[c] + W / 2, rows[r] + H + 0.1, col[c] + W / 2, y + 0.02, color=RED, w=1.25)
-        box(s, col[c] + 0.2, y + 0.02, W - 0.4, 0.26, [[("no: ", True, RED), (t, True, INK)]], F_PINK, size=9.5,
-            radius=0.5, line=None)
-
-    def yes(x, y):
-        text(s, x, y - 0.25, 0.45, 0.2, [[("yes", True, GREEN)]], size=9.5)
-
-    cy = [r + H / 2 for r in rows]
-    # stage 1, left to right
-    node(0, 0, "Every morning", "scheduled daily run", 0, MSO_SHAPE.OVAL)
-    node(1, 0, "Airline websites", "+ DGCA and PSD data", 0)
-    diamond(2, 0, "Allowed?", "robots.txt, terms")
-    node(3, 0, "Collect fares", "16 routes × 5 horizons", 0)
-    arrow(s, col[0] + W, cy[0], col[1], cy[0], w=1.75)
-    arrow(s, col[1] + W, cy[0], col[2] + 0.1, cy[0], w=1.75)
-    arrow(s, col[2] + W - 0.1, cy[0], col[3], cy[0], w=1.75)
-    yes(col[2] + W, cy[0])
-    reject(2, 0, "Skip site, log it")
-    # stage 2, right to left
-    arrow(s, col[3] + W / 2, rows[0] + H, col[3] + W / 2, rows[1], w=1.75)
-    node(3, 1, "Clean & check", "7 checks on every fare", 1)
-    diamond(2, 1, "Usable?", "")
-    node(1, 1, "Compare like with like", "each fare vs its own past", 1)
-    node(0, 1, "Weight by travellers", "DGCA or PSD weights", 1)
-    arrow(s, col[3], cy[1], col[2] + W - 0.1, cy[1], w=1.75)
-    arrow(s, col[2] + 0.1, cy[1], col[1] + W, cy[1], w=1.75)
-    arrow(s, col[1], cy[1], col[0] + W, cy[1], w=1.75)
-    yes(col[1] + W + 0.1, cy[1])
-    reject(2, 1, "Kept, with the reason")
-    # stage 3, left to right
-    arrow(s, col[0] + W / 2, rows[1] + H, col[0] + W / 2, rows[2], w=1.75)
-    node(0, 2, "Index + margin of error", "daily · weekly · monthly", 2)
-    node(1, 2, "Index history", "every fare kept", 2, MSO_SHAPE.FLOWCHART_MAGNETIC_DISK)
-    node(2, 2, "Dashboard & API", "charts, heatmaps, reports", 2)
-    node(3, 2, "MoSPI · RBI · DGCA", "and analysts", 2, MSO_SHAPE.OVAL)
-    for c in range(3):
-        arrow(s, col[c] + W, cy[2], col[c + 1], cy[2], w=1.75)
-    # stage badges on the first node of each row
-    for (num, _, edge, _), (c, r) in zip(STAGE, [(0, 0), (3, 1), (0, 2)]):
-        box(s, col[c] - 0.12, rows[r] - 0.14, 0.34, 0.34, [[(num, True, WHITE)]], edge, size=12,
-            kind=MSO_SHAPE.OVAL, line=WHITE, lw=1.5)
+STAGES = [("1  COLLECT", BLUE, SKY,
+           "Every morning AIRIS visits airline websites for 16 of India's busiest routes and records the fare 1, 7, 15, 30 and 45 days before departure.",
+           "prices collected by hand, once a month"),
+          ("2  CHECK & COMPUTE", AMBER, F_AMBER,
+           "Glitches, duplicates and sold-out seats are held back and kept on record. Each fare is compared only with its own past price, then routes are weighted by travellers.",
+           "fares that swing 200 to 400% in a day (PS)"),
+          ("3  PUBLISH", GREEN, F_GREEN,
+           "One index, published daily, weekly and monthly with a margin of error, on a dashboard and an API that MoSPI, RBI and DGCA can use directly.",
+           "the CPI shows a change 12 to 42 days later")]
 
 
 def slide2(s):
     remove(by_name(s, "TextBox 8"))
     set_title(s, "AIRIS: a daily Airfare Price Index for India", size=27)
-    heading(s, 0.35, 1.13, 4.4, "Workflow: how a fare becomes an index", size=12.5)
-    workflow_v3(s)
+    heading(s, 0.35, TOP, 4.6, "Workflow: how a fare becomes an index", size=12.5)
+    diagram(s, "workflow", 0.35, 1.72, 12.63)
 
-    heading(s, 0.35, 4.66, 6.2, "Proposed solution: each stage, and the problem it solves", size=12.5)
-    heading(s, 9.72, 4.66, 3.26, "Innovation and uniqueness", size=12.5)
-    stages = [
-        ["Every morning AIRIS reads airline fares for 16 busy routes,",
-         "at 1, 7, 15, 30 and 45 days before departure."],
-        ["Bad fares are held back and kept on record.",
-         "Each fare is compared only with its own past price."],
-        ["One index, daily, weekly and monthly,",
-         "with a margin of error, for MoSPI, RBI and DGCA."],
-    ]
-    solves = ["Today: collected by hand, once a month",
-              "Today: fares swing 200 to 400% in a day (PS)",
-              "Today: CPI reports it 12 to 42 days later"]
-    w = 3.0
-    for i, ((num, name, edge, fill), lines, sol) in enumerate(zip(STAGE, stages, solves)):
-        x = 0.35 + i * (w + 0.12)
-        shape(s, MSO_SHAPE.ROUNDED_RECTANGLE, x, 5.08, w, 1.8, fill, edge, 1.5, 0.08)
-        box(s, x, 5.08, w, 0.36, [[(f"{num}  {name}", True, WHITE)]], edge, size=12, radius=0.3, line=None)
-        text(s, x + 0.1, 5.5, w - 0.2, 0.85, [[(" ".join(lines), False, INK)]], size=11.5)
-        text(s, x + 0.1, 6.36, w - 0.2, 0.46, [[("Solves ▸ ", True, edge), (sol, True, INK)]], size=10.5)
-    inn = [("target", "Price surface", "what booking late costs, by route"),
-           ("shield", "Outage-proof", "a lost website does not move it"),
-           ("search", "Fully traceable", "every fare kept with its reason"),
-           ("check", "Lawful by design", "never bypasses a CAPTCHA")]
-    shape(s, MSO_SHAPE.ROUNDED_RECTANGLE, 9.72, 5.08, 3.26, 1.8, F_PURPLE, PURPLE, 1.5, 0.06)
-    for i, (ic_, t, d) in enumerate(inn):
-        y = 5.14 + i * 0.43
-        icon(s, ic_, 9.8, y + 0.02, 0.36)
-        text(s, 10.2, y, 2.75, 0.42, [[(t + ": ", True, PURPLE), (d, False, INK)]], size=10.5, anchor=MSO_ANCHOR.MIDDLE)
+    heading(s, 0.35, 4.76, 6.4, "Proposed solution: each stage, and the problem it solves", size=12.5)
+    heading(s, 9.72, 4.76, 3.26, "Innovation and uniqueness", size=12.5)
+    w = 3.02
+    for i, (name, edge, fill, body, sol) in enumerate(STAGES):
+        x = 0.35 + i * (w + 0.1)
+        shape(s, MSO_SHAPE.ROUNDED_RECTANGLE, x, 5.16, w, 1.7, fill, edge, 1.25, 0.06)
+        box(s, x, 5.16, w, 0.34, [[(name, True, WHITE)]], edge, size=11.5, radius=0.25, line=None)
+        text(s, x + 0.1, 5.53, w - 0.2, 0.9, [[(body, False, INK)]], size=10.5)
+        text(s, x + 0.1, 6.42, w - 0.2, 0.42, [[("Solves: ", True, edge), (sol, True, INK)]], size=10)
+    shape(s, MSO_SHAPE.ROUNDED_RECTANGLE, 9.72, 5.16, 3.26, 1.7, PALE, NAVY, 1.25, 0.06)
+    items = [("Price surface: ", "what booking late costs, route by route"),
+             ("Outage-proof: ", "losing one website does not move the index"),
+             ("Traceable: ", "every fare kept, with the reason it was used"),
+             ("Lawful: ", "follows site rules, never bypasses a CAPTCHA")]
+    for i, (t_, d) in enumerate(items):
+        y = 5.23 + i * 0.4
+        shape(s, MSO_SHAPE.RECTANGLE, 9.84, y + 0.13, 0.09, 0.09, SAFFRON, None)
+        text(s, 10.0, y, 2.92, 0.42, [[(t_, True, NAVY), (d, False, INK)]], size=10, anchor=MSO_ANCHOR.MIDDLE)
 
 
 # ------------------------------------------------------------------ slide 3
 def slide3(s):
     remove(by_name(s, "TextBox 8"))
     set_title(s, "TECHNICAL APPROACH")
-
-    heading(s, 0.35, 1.13, 3.0, "Technology used", size=13)
-    used = [("web", "Web collection", "Python + Playwright open airline pages like a real browser, after checking robots.txt."),
-            ("broom", "Cleaning and index maths", "pandas + NumPy run the 7 checks and the Jevons and Laspeyres formulas."),
-            ("fastapi", "Backend and API", "FastAPI serves the index; SQLite today, PostgreSQL at national scale."),
-            ("dashboard", "Dashboard", "React + Recharts draw trends, sector heatmaps and lead-time curves."),
-            ("actions", "Automation and testing", "GitHub Actions runs the daily job; pytest and vitest guard every change.")]
-    for i, (ic_, t, d) in enumerate(used):
-        y = 1.55 + i * 0.5
-        icon(s, ic_, 0.38, y, 0.42)
-        text(s, 0.88, y - 0.03, 5.5, 0.5, [[(t + ": ", True, BLUE), (d, False, INK)]], size=11, anchor=MSO_ANCHOR.MIDDLE)
-
-    heading(s, 0.35, 4.1, 3.0, "Technology stack", size=13)
-    stack = [("python", "Python", "the language", F_BLUE), ("playwright", "Playwright", "browser robot", F_PURPLE),
-             ("pandas", "pandas", "data tables", F_GREEN), ("numpy", "NumPy", "index maths", F_ORANGE),
-             ("fastapi", "FastAPI", "the API", F_YELLOW), ("database", "SQLite / Postgres", "storage", F_TEAL),
-             ("charts", "React + Recharts", "dashboard", F_BLUE), ("actions", "GitHub Actions", "daily schedule", F_GREY)]
-    tw, th = 1.44, 1.17
-    for i, (ic_, name, role, fill) in enumerate(stack):
-        x, y = 0.35 + (i % 4) * (tw + 0.1), 4.52 + (i // 4) * (th + 0.1)
-        shape(s, MSO_SHAPE.ROUNDED_RECTANGLE, x, y, tw, th, fill, EDGE, 1.0, 0.15)
-        icon(s, ic_, x + (tw - 0.5) / 2, y + 0.06, 0.5)
-        text(s, x, y + 0.58, tw, 0.28, [[(name, True, INK)]], size=10.5, align=PP_ALIGN.CENTER)
-        text(s, x, y + 0.84, tw, 0.26, [[(role, False, GREY)]], size=9.5, align=PP_ALIGN.CENTER)
-
-    # ---------------- program architecture (right)
-    heading(s, 6.6, 1.13, 3.2, "Program architecture", size=13)
-    x0, W_ = 6.6, 6.38
-    icon_pill(s, x0 + W_ / 2 - 1.5, 1.52, 3.0, 0.44, "AIRIS runs every morning", "sunrise", NAVY, None, 11.5, WHITE)
-    inputs = [("plane", "Airline websites"), ("handshake", "Licensed feeds"), ("traffic", "DGCA traffic"), ("basket", "PSD basket")]
-    xs = [x0 + 0.25 + i * 1.62 for i in range(4)]
-    for (ic_, lab), x in zip(inputs, xs):
-        icon(s, ic_, x + 0.37, 2.08, 0.5)
-        text(s, x - 0.1, 2.58, 1.45, 0.26, [[(lab, True, INK)]], size=10, align=PP_ALIGN.CENTER)
-    arrow(s, x0 + W_ / 2, 1.94, x0 + W_ / 2, 2.1, w=1.25)
-    shape(s, MSO_SHAPE.RECTANGLE, x0, 2.93, W_, 0.0, None, GREY, 1.0, dash=True)
-    text(s, x0, 2.76, 0.8, 0.18, [[("INPUTS", True, GREY)]], size=8)
-    # processing pills
-    pw = 1.8
-    pxs = [x0 + 0.15, x0 + W_ / 2 - pw / 2, x0 + W_ - pw - 0.15]
-    procs = [("web", "Collectors", F_BLUE, BLUE), ("broom", "7-check cleaner", F_ORANGE, ORANGE), ("scale", "Index engine", F_GREEN, GREEN)]
-    for (ic_, lab, fill, edge), x in zip(procs, pxs):
-        icon_pill(s, x, 3.1, pw, 0.52, lab, ic_, fill, edge, 11)
-    for x in xs[:2]:
-        arrow(s, x + 0.62, 2.86, min(max(x + 0.62, pxs[0] + 0.3), pxs[0] + pw - 0.3), 3.1, w=1.25)
-    for x in xs[2:]:
-        arrow(s, x + 0.62, 2.86, min(max(x + 0.62, pxs[2] + 0.3), pxs[2] + pw - 0.3), 3.1, w=1.25)
-    arrow(s, pxs[0] + pw, 3.36, pxs[1], 3.36, w=1.5)
-    arrow(s, pxs[1] + pw, 3.36, pxs[2], 3.36, w=1.5)
-    shape(s, MSO_SHAPE.RECTANGLE, x0, 3.8, W_, 0.0, None, GREY, 1.0, dash=True)
-    text(s, x0, 3.63, 1.0, 0.18, [[("PROCESSING", True, GREY)]], size=8)
-    # outputs
-    outs = [("trend", "Daily / weekly /\nmonthly index"), ("map", "Sector\nheatmaps"), ("stopwatch", "Lead-time\ncurves"),
-            ("report", "Quality\nreport"), ("alert", "Surge\nalerts")]
-    oxs = [x0 + 0.1 + i * 1.27 for i in range(5)]
-    arrow(s, pxs[2] + pw / 2, 3.62, pxs[2] + pw / 2, 3.95, w=1.5)
-    for (ic_, lab), x in zip(outs, oxs):
-        icon(s, ic_, x + 0.36, 3.95, 0.46)
-        text(s, x - 0.05, 4.42, 1.25, 0.44, [[(ln, True, INK)] for ln in lab.split("\n")][0:1] +
-             [[(ln, False, INK)] for ln in lab.split("\n")][1:], size=9.5, align=PP_ALIGN.CENTER, space=0)
-    shape(s, MSO_SHAPE.RECTANGLE, x0, 4.92, W_, 0.0, None, GREY, 1.0, dash=True)
-    text(s, x0, 4.75, 1.0, 0.18, [[("OUTPUTS", True, GREY)]], size=8)
-    # serve
-    arrow(s, x0 + W_ / 2, 4.92, x0 + W_ / 2, 5.08, w=1.5)
-    icon_pill(s, x0 + W_ / 2 - 1.55, 5.06, 3.1, 0.5, "Dashboard + API /api/v1", "plug", TEAL, None, 11.5, WHITE)
-    finals = [("mospi", "MoSPI · RBI · DGCA", F_BLUE, BLUE), ("file", "Monthly PDF report", F_PURPLE, PURPLE),
-              ("check", "Backtest: DGCA, MoSPI", F_GREEN, GREEN)]
-    fw = 2.02
-    for i, (ic_, lab, fill, edge) in enumerate(finals):
-        x = x0 + i * (fw + 0.16)
-        arrow(s, x0 + W_ / 2, 5.56, x + fw / 2, 5.78, w=1.25)
-        icon_pill(s, x, 5.78, fw, 0.5, lab, ic_, fill, edge, 10)
-    text(s, x0, 6.38, W_, 0.4, [[("Real fares enter only with a provenance record. Scheduled daily by GitHub Actions.", False, GREY)]],
-         size=9.5, align=PP_ALIGN.CENTER)
+    heading(s, 0.35, TOP, 2.9, "Technology used", size=12.5)
+    used = [("Web collection", "Python and Playwright open airline pages like a real browser, after checking robots.txt and site terms."),
+            ("Cleaning and index maths", "pandas and NumPy run the seven checks, then the Jevons and Laspeyres formulas with a margin of error."),
+            ("Backend and API", "FastAPI serves every number at /api/v1; SQLite in the prototype, PostgreSQL at national scale."),
+            ("Dashboard", "React and Recharts show trends, sector heatmaps, lead-time curves and data quality."),
+            ("Automation and testing", "GitHub Actions runs the daily job; pytest and vitest check every change before it ships.")]
+    for i, (t_, d) in enumerate(used):
+        y = 1.72 + i * 0.47
+        box(s, 0.35, y + 0.07, 0.3, 0.3, [[(str(i + 1), True, WHITE)]], NAVY, size=10.5, kind=MSO_SHAPE.OVAL, line=None)
+        text(s, 0.75, y, 5.6, 0.46, [[(t_ + ": ", True, NAVY), (d, False, INK)]], size=10, anchor=MSO_ANCHOR.MIDDLE)
+    heading(s, 0.35, 4.16, 2.9, "Technology stack", size=12.5)
+    diagram(s, "techstack", 0.35, 4.56, 6.0)
+    heading(s, 6.55, TOP, 3.0, "Program architecture", size=12.5)
+    diagram(s, "architecture", 6.55, 1.72, 6.43)
 
 
 # ------------------------------------------------------------------ slide 4
 def slide4(s, M):
     remove(by_name(s, "TextBox 8"))
     set_title(s, "FEASIBILITY AND VIABILITY")
+    heading(s, 0.35, TOP, 4.3, "Analysis of the feasibility of the idea", size=12.5)
+    tiles = [("Built and running", "The prototype already collects, checks, indexes and publishes, end to end."),
+             ("Standard CPI method", "Jevons and Laspeyres, exactly as set out in the ILO/IMF CPI Manual."),
+             ("Lawful by design", "Site rules respected; OTA fares arrive through data-sharing agreements."),
+             ("Open source, low cost", "No licence fees; a single scheduled job a day does the collection.")]
+    for i, (t_, d) in enumerate(tiles):
+        accent_card(s, 0.35 + (i % 2) * 3.07, 1.72 + (i // 2) * 0.86, 2.98, 0.78, t_, d, size=10)
+    heading(s, 0.35, 3.5, 4.9, "Potential challenges and risks, and our strategies", size=12.5)
+    diagram(s, "risks", 0.35, 3.9, 6.05)
 
-    heading(s, 0.35, 1.13, 4.2, "Analysis of the feasibility of the idea", size=12.5)
-    tiles = [("check", "Built and running", "The prototype runs end to end: collect, check, index, publish.", F_GREEN, GREEN),
-             ("book", "Standard CPI method", "Jevons and Laspeyres, as set out in the ILO/IMF CPI Manual.", F_BLUE, BLUE),
-             ("shield", "Lawful by design", "Site rules respected; OTA data through data-sharing agreements.", F_PURPLE, PURPLE),
-             ("recycle", "Open source, low cost", "No licence fees; one scheduled job a day does the work.", F_ORANGE, ORANGE)]
-    for i, (ic_, t, d, fill, edge) in enumerate(tiles):
-        x, y = 0.35 + (i % 2) * 3.08, 1.55 + (i // 2) * 0.9
-        shape(s, MSO_SHAPE.ROUNDED_RECTANGLE, x, y, 3.0, 0.82, fill, edge, 1.25, 0.12)
-        icon(s, ic_, x + 0.08, y + 0.14, 0.52)
-        text(s, x + 0.66, y + 0.05, 2.3, 0.75, [[(t, True, edge)], [(d, False, INK)]], size=10.5, space=1,
-             anchor=MSO_ANCHOR.MIDDLE)
-
-    heading(s, 0.35, 3.45, 4.6, "Potential challenges and risks  ▸  strategies", size=12.5)
-    risks = [("no", "Site blocks bots or shows a CAPTCHA", "Detect, log and pause for the day; never bypass"),
-             ("puzzle", "A website changes its page", "One small adapter per site; the index still publishes"),
-             ("chart_down", "A source goes offline", "Each site compared only with itself: no false jump"),
-             ("warning", "Glitch prices (₹99 banners)", "Price band + outlier filter; sold-out is never ₹0"),
-             ("lock", "Test data in official numbers", "Kept apart; real data admitted only with provenance")]
-    for i, (ic_, r, st) in enumerate(risks):
-        y = 3.88 + i * 0.6
-        box(s, 0.35, y, 2.75, 0.5, [[(r, True, INK)]], F_PINK, size=10, radius=0.5, line=RED, lw=1.0,
-            align=PP_ALIGN.LEFT, margin=0.5)
-        icon(s, ic_, 0.4, y + 0.06, 0.38)
-        arrow(s, 3.12, y + 0.25, 3.4, y + 0.25, color=GREY, w=1.75)
-        box(s, 3.42, y, 2.93, 0.5, [[(st, False, INK)]], F_GREEN, size=10, radius=0.5, line=GREEN, lw=1.0,
-            align=PP_ALIGN.LEFT, margin=0.12)
-
-    heading(s, 6.75, 1.13, 5.0, "Viability: how AIRIS replaces today's method", size=12.5)
-    pill(s, 8.35, 1.55, 2.0, 0.34, "Today (CPI airfare)", GREY, size=11)
-    pill(s, 10.75, 1.55, 2.23, 0.34, "With AIRIS", GREEN, size=11)
-    comp = [("calendar", "How often", "Once a month", "Every day"),
-            ("globe", "Where prices come from", "Outlets and ticket offices*", "Online, where 90%+ are sold*"),
-            ("stopwatch", "Booking time", "Not controlled", "5 fixed horizons, T+1 to T+45"),
-            ("hourglass", "Delay to official figure", "12 to 42 days", "The next morning"),
-            ("search", "Checking a number", "Not traceable", "Every fare kept, with its reason")]
-    for i, (ic_, a, t, n) in enumerate(comp):
-        y = 2.0 + i * 0.52
-        icon(s, ic_, 6.75, y + 0.04, 0.36)
-        text(s, 7.13, y, 1.22, 0.46, [[(a, True, NAVY)]], size=9.5, anchor=MSO_ANCHOR.MIDDLE)
-        box(s, 8.35, y + 0.03, 2.0, 0.42, [[(t, False, INK)]], F_GREY, size=10, radius=0.3, line=None)
-        arrow(s, 10.37, y + 0.24, 10.73, y + 0.24, color=ORANGE, w=2)
-        box(s, 10.75, y + 0.03, 2.23, 0.42, [[(n, True, GREEN)]], F_GREEN, size=10, radius=0.3, line=GREEN, lw=0.75)
-    text(s, 6.75, 4.62, 6.23, 0.2, [[("* SIH26056 problem statement. CPI release date: MoSPI press calendar (12th of each month).", False, GREY)]], size=8)
-
-    heading(s, 6.75, 4.92, 3.3, "Adoption path for MoSPI", size=12.5)
-    steps = [("1. Pilot", "30 days of live collection", NAVY), ("2. Backtest", "vs DGCA and MoSPI, errors published", BLUE),
-             ("3. Parallel run", "beside the manual series, 6 to 12 months", TEAL), ("4. Switch", "becomes the CPI airfare input", GREEN)]
-    for i, (h, d, c) in enumerate(steps):
-        x = 6.75 + i * 1.56
-        box(s, x, 5.36, 1.58, 0.46, [[(h, True, WHITE)]], c, size=11,
-            kind=MSO_SHAPE.CHEVRON if i else MSO_SHAPE.PENTAGON, line=None)
-        text(s, x + 0.05, 5.86, 1.45, 0.9, [[(d, False, INK)]], size=10, align=PP_ALIGN.CENTER)
+    heading(s, 6.75, TOP, 5.0, "Viability: how AIRIS replaces today's method", size=12.5)
+    diagram(s, "viability", 6.75, 1.72, 6.23)
+    text(s, 6.75, 4.7, 6.23, 0.2, [[("* SIH26056 problem statement. CPI release date: MoSPI press calendar, 12th of each month.", False, GREY)]], size=8)
+    heading(s, 6.75, 5.0, 3.2, "Adoption path for MoSPI", size=12.5)
+    diagram(s, "adoption", 6.75, 5.4, 6.23)
+    text(s, 6.75, 6.48, 6.23, 0.36, [[("Low running cost: ", True, SAFFRON),
+                                        ("open-source stack, no licence fees, one scheduled job a day.", False, INK)]], size=10)
 
 
 # ------------------------------------------------------------------ slide 5
 def slide5(s, M):
     remove(by_name(s, "TextBox 8"))
     set_title(s, "IMPACT AND BENEFITS")
-    heading(s, 0.35, 1.13, 4.3, "Potential impact on the target audience", size=12.5)
+    heading(s, 0.35, TOP, 4.4, "Potential impact on the target audience", size=12.5)
 
-    def card(x, title, fill, edge, items, note):
-        shape(s, MSO_SHAPE.ROUNDED_RECTANGLE, x, 1.55, 6.2, 1.86, fill, edge, 1.5, 0.06)
-        box(s, x, 1.55, 6.2, 0.36, [[(title, True, WHITE)]], edge, size=12, radius=0.3, line=None)
-        for i, (ic_, big, small) in enumerate(items):
+    def card(x, title, head, items, note):
+        shape(s, MSO_SHAPE.ROUNDED_RECTANGLE, x, 1.72, 6.2, 1.8, PALE, head, 1.25, 0.05)
+        box(s, x, 1.72, 6.2, 0.36, [[(title, True, WHITE)]], head, size=11.5, radius=0.3, line=None)
+        for i, (big, small) in enumerate(items):
             cx = x + 0.1 + i * 2.02
-            shape(s, MSO_SHAPE.ROUNDED_RECTANGLE, cx, 1.98, 1.95, 1.2, WHITE, EDGE, 0.75, 0.1)
-            icon(s, ic_, cx + 0.07, 2.03, 0.38)
-            text(s, cx + 0.5, 2.0, 1.43, 0.42, [[(big, True, edge)]], size=17 if len(big) < 9 else 13.5,
+            shape(s, MSO_SHAPE.ROUNDED_RECTANGLE, cx, 2.16, 1.95, 1.1, WHITE, SKY, 1.0, 0.08)
+            text(s, cx + 0.08, 2.18, 1.8, 0.42, [[(big, True, SAFFRON)]], size=19 if len(big) < 10 else 15,
                  anchor=MSO_ANCHOR.MIDDLE)
-            text(s, cx + 0.07, 2.45, 1.83, 0.72, [[(small, False, INK)]], size=10)
-        text(s, x + 0.1, 3.2, 6.0, 0.2, [[(note, False, GREY)]], size=8.5)
+            text(s, cx + 0.08, 2.6, 1.8, 0.64, [[(small, False, INK)]], size=9.5)
+        text(s, x + 0.1, 3.28, 6.0, 0.22, [[(note, False, GREY)]], size=8.5)
 
-    card(0.35, "PROTOTYPE: measured today", F_BLUE, NAVY, [
-        ("calendar", "Daily", "an index every day, plus weekly and monthly"),
-        ("target", f"{M['rmse']:.2f} pts", "typical error against a known true index*"),
-        ("shield", fmt_num(M["shift_airis"]), f"shift when a website drops out (plain average {fmt_num(M['shift_plain'])})*"),
-    ], "* measured over 395 days of simulated fares, where the true answer is known")
-    card(6.78, "NATIONAL SYSTEM: target", F_GREEN, GREEN, [
-        ("sunrise", "Next day", "a fare change shows the next morning, not 12 to 42 days later"),
-        ("plane", "5 + 6", "airlines and OTAs named in the PS, via data-sharing"),
-        ("globe", "90%+", "of tickets: the online channel where they are sold"),
+    card(0.35, "PROTOTYPE: measured today", NAVY, [
+        ("Daily", "an index every day, with weekly and monthly series from the same data"),
+        (f"{M['rmse']:.2f} pts", "typical error against a known true index, on a base of 100*"),
+        (fmt_num(M["shift_airis"]), f"index shift when a whole website drops out (plain average: {fmt_num(M['shift_plain'])})*"),
+    ], "* measured over 395 days of simulated fares, where the true answer is known in advance")
+    card(6.78, "NATIONAL SYSTEM: target", BLUE, [
+        ("Next day", "a fare change shows the next morning, instead of 12 to 42 days later"),
+        ("5 + 6", "the airlines and OTAs named in the PS, joined through data-sharing"),
+        ("90%+", "of tickets covered: the online channel where they are actually sold"),
     ], "Targets for the national MoSPI deployment")
 
-    heading(s, 0.35, 3.58, 5.4, "Beyond what the PS asks: extra capabilities we built", size=12.5)
-    extras = [("target", "Margin of error", "Every daily value comes with its 95% range", F_BLUE, BLUE),
-              ("shield", "Outage-proof", "A missing website does not move the index", F_PURPLE, PURPLE),
-              ("map", "Price surface", "What booking late costs, route by route", F_ORANGE, ORANGE),
-              ("search", "Audit trail", "Every fare kept, with the reason it was used or not", F_TEAL, TEAL),
-              ("alert", "Surge alerts", "Unusual fare jumps flagged by route", F_PINK, RED),
-              ("file", "Auto reports", "A monthly PDF report straight from the API", F_GREEN, GREEN)]
+    heading(s, 0.35, 3.66, 5.6, "Beyond what the PS asks: extra capabilities we built", size=12.5)
+    extras = [("Margin of error", "Every daily value comes with its 95% range, so users see how sure the number is."),
+              ("Outage-proof", "Each website is compared only with itself; losing one does not move the index."),
+              ("Price surface", "Shows what booking late costs on each route, not just one average fare."),
+              ("Audit trail", "Every fare is kept with the reason it was used or held back."),
+              ("Surge alerts", "Unusual fare jumps on any route are flagged automatically."),
+              ("Auto reports", "A monthly PDF report is generated straight from the API.")]
     ew = 2.03
-    for i, (ic_, t, d, fill, edge) in enumerate(extras):
+    for i, (t_, d) in enumerate(extras):
         x = 0.35 + i * (ew + 0.09)
-        shape(s, MSO_SHAPE.ROUNDED_RECTANGLE, x, 4.0, ew, 1.3, fill, edge, 1.25, 0.1)
-        icon(s, ic_, x + (ew - 0.46) / 2, 4.05, 0.46)
-        text(s, x + 0.05, 4.52, ew - 0.1, 0.26, [[(t, True, edge)]], size=11, align=PP_ALIGN.CENTER)
-        text(s, x + 0.08, 4.78, ew - 0.16, 0.5, [[(d, False, INK)]], size=9.5, align=PP_ALIGN.CENTER)
+        shape(s, MSO_SHAPE.ROUNDED_RECTANGLE, x, 4.06, ew, 1.3, WHITE, SKY, 1.25, 0.06)
+        shape(s, MSO_SHAPE.RECTANGLE, x + 0.12, 4.06, ew - 0.24, 0.06, SAFFRON, None)
+        text(s, x + 0.08, 4.16, ew - 0.16, 0.3, [[(t_, True, NAVY)]], size=11)
+        text(s, x + 0.08, 4.46, ew - 0.16, 0.88, [[(d, False, INK)]], size=10.5)
 
-    heading(s, 0.35, 5.46, 5.2, "Benefits: social, economic, environmental", size=12.5)
-    bens = [("people", "Social", "Citizens get a public, explainable measure of what flying costs", F_BLUE, BLUE),
-            ("bulb", "Economic", "MoSPI and RBI get early warning of fare shocks, at lower collection cost", F_ORANGE, ORANGE),
-            ("leaf", "Environmental", "No field visits or paper forms for airfare prices", F_GREEN, GREEN)]
-    for i, (ic_, t, d, fill, edge) in enumerate(bens):
-        x = 0.35 + i * 3.02
-        shape(s, MSO_SHAPE.ROUNDED_RECTANGLE, x, 5.88, 2.94, 0.95, fill, edge, 1.25, 0.12)
-        icon(s, ic_, x + 0.07, 5.98, 0.46)
-        text(s, x + 0.58, 5.9, 2.3, 0.9, [[(t, True, edge)], [(d, False, INK)]], size=10, space=1, anchor=MSO_ANCHOR.MIDDLE)
-    more = box(s, 9.55, 5.88, 3.43, 0.95, [[("More details  ▸", True, WHITE)], [("impact, method and roadmap (PDF)", False, WHITE)]],
-               NAVY, size=14, radius=0.3, line=None)
-    more.click_action.hyperlink.address = DETAILS_PDF
-    more.text_frame.paragraphs[1].runs[0].font.size = Pt(10)
+    heading(s, 0.35, 5.5, 5.0, "Benefits: social, economic, environmental", size=12.5)
+    bens = [("Social", "Citizens get a public, explainable measure of what flying really costs."),
+            ("Economic", "MoSPI and RBI see fare shocks early, at a lower cost of collection."),
+            ("Environmental", "No field visits or paper forms are needed for airfare prices.")]
+    for i, (t_, d) in enumerate(bens):
+        accent_card(s, 0.35 + i * 3.06, 5.9, 2.98, 0.95, t_, d, size=10)
+    button(s, 9.58, 5.9, 3.4, 0.95, "More details ▸", NAVY, DETAILS_PDF, size=15,
+           sub_="impact, method and roadmap (PDF)", radius=0.2)
 
 
 # ------------------------------------------------------------------ slide 6
+def ref_table(s, x, title, rows):
+    heading(s, x, TOP, 3.6, title, size=12.5)
+    gt = s.shapes.add_table(len(rows) + 1, 4, Inches(x), Inches(1.72), Inches(6.2), Inches(0.46 * (len(rows) + 1)))
+    tbl = gt.table
+    for ci, cw in enumerate([0.36, 2.3, 2.74, 0.8]):
+        tbl.columns[ci].width = Inches(cw)
+    head = ["#", "Source", "What it gives AIRIS", "Link"]
+    for ci, h in enumerate(head):
+        c = tbl.cell(0, ci)
+        c.fill.solid()
+        c.fill.fore_color.rgb = NAVY
+        clear_tf(c.text_frame)
+        pp = c.text_frame.add_paragraph()
+        runs(pp, [(h, True, WHITE)], 10.5)
+    for ri, (src, use, url) in enumerate(rows, start=1):
+        vals = [str(ri), src, use]
+        for ci, v in enumerate(vals):
+            c = tbl.cell(ri, ci)
+            c.fill.solid()
+            c.fill.fore_color.rgb = PALE if ri % 2 else WHITE
+            c.vertical_anchor = MSO_ANCHOR.MIDDLE
+            clear_tf(c.text_frame)
+            pp = c.text_frame.add_paragraph()
+            runs(pp, [(v, ci == 1, NAVY if ci == 1 else INK)], 9.5)
+        c = tbl.cell(ri, 3)
+        c.fill.solid()
+        c.fill.fore_color.rgb = PALE if ri % 2 else WHITE
+        c.vertical_anchor = MSO_ANCHOR.MIDDLE
+        clear_tf(c.text_frame)
+        pp = c.text_frame.add_paragraph()
+        link_run(pp, "Open ▸", url, 9.5)
+        for r in range(len(rows) + 1):
+            tbl.rows[r].height = Inches(0.46)
+
+
 def slide6(s):
     remove(by_name(s, "TextBox 8"))
     set_title(s, "RESEARCH AND REFERENCES")
+    ref_table(s, 0.35, "Data and official sources", [
+        ("MoSPI eSankhyiki", "CPI airfare series, item 07.3.3.1.2.01: the benchmark", ESANKHYIKI),
+        ("MoSPI CPI press release, Apr 2026", "CPI is published on the 12th of each month", MOSPI_PR),
+        ("Ministry of Civil Aviation, Jul 2026", "DGCA average fare on 72 sectors, up 20.5%", DGCA_205),
+        ("DGCA city-pair traffic", "Monthly passengers: the route weights", DATA_DIR)])
+    ref_table(s, 6.78, "Research and standards", [
+        ("ILO, IMF, OECD et al. (2004)", "CPI Manual: Jevons and Laspeyres, the method", CPI_MANUAL),
+        ("Cavallo and Rigobon (2016)", "Billion Prices Project: daily indexes from online prices", BPP),
+        ("Holt (1957, reprinted 2004)", "Trend smoothing: the 30-day projection", HOLT),
+        ("RFC 9309 and the Collection of Statistics Act, 2008", "robots.txt standard and lawful data-sharing", RFC9309)])
 
-    def refs(x, title, ic_, fill, edge, items):
-        box(s, x, 1.15, 6.1, 0.4, [[(title, True, WHITE)]], edge, size=12.5, radius=0.5, line=None)
-        icon(s, ic_, x + 0.05, 1.12, 0.44)
-        y = 1.68
-        for i, (bold, rest, url) in enumerate(items):
-            box(s, x + 0.08, y + 0.03, 0.32, 0.32, [[(str(i + 1), True, WHITE)]], edge, size=11, kind=MSO_SHAPE.OVAL, line=None)
-            parts = [(bold, True, INK), (rest, False, INK)]
-            if url:
-                parts += [("  ", False, INK), ("Open ▸", True, edge, url)]
-            text(s, x + 0.52, y, 5.55, 0.62, [parts], size=11)
-            y += 0.62
-
-    refs(0.35, "Data and official sources", "cpi", F_BLUE, BLUE, [
-        ("MoSPI eSankhyiki: ", "CPI airfare series, item 07.3.3.1.2.01", None),
-        ("MoSPI CPI press release (Apr 2026): ", "CPI published on the 12th of each month", MOSPI_PR),
-        ("Ministry of Civil Aviation (Jul 2026): ", "DGCA average fare on 72 sectors, +20.5%", DGCA_205),
-        ("DGCA: ", "monthly domestic city-pair passenger traffic (route weights)", None)])
-    refs(6.88, "Research and standards", "book", F_PURPLE, PURPLE, [
-        ("ILO, IMF, OECD et al. (2004): ", "Consumer Price Index Manual, Theory and Practice", CPI_MANUAL),
-        ("Cavallo and Rigobon (2016): ", "The Billion Prices Project, J. of Economic Perspectives 30(2)", BPP),
-        ("Holt (1957, reprinted 2004): ", "trend smoothing, Int. J. of Forecasting 20(1)", None),
-        ("Collection of Statistics Act, 2008 ", "and RFC 9309 (robots.txt): lawful collection", None)])
-
-    gw, gh = 4.1, 2.56
-    for i, (gif, cap, x) in enumerate([("gif1_index.gif", "The index, daily to monthly", 0.35),
+    gw, gh = 3.9, 2.44
+    for i, (gif, cap, x) in enumerate([("gif1_index.gif", "The index: daily, weekly, monthly", 0.35),
                                        ("gif2_leadtime.gif", "Lead time and sector heatmap", 12.98 - gw)]):
-        pic = s.shapes.add_picture(str(ASSETS / gif), Inches(x), Inches(4.2), width=Inches(gw), height=Inches(gh))
+        pic = s.shapes.add_picture(str(ASSETS / gif), Inches(x), Inches(4.24), width=Inches(gw), height=Inches(gh))
         pic.name = f"GIF {i + 1}"
-        pic.line.color.rgb = EDGE
+        pic.line.color.rgb = SKY
         pic.line.width = Pt(1.25)
-        text(s, x, 4.2 + gh + 0.02, gw, 0.2, [[(f"▲ {cap}", True, GREY)]], size=9.5, align=PP_ALIGN.CENTER)
-    lx, lw_ = 4.7, 3.93
-    btns = [("video", "Prototype Video", RGBColor(0xE5, 0x3B, 0x3B), None),
-            ("link", "GitHub Repository", RGBColor(0x5B, 0x6B, 0x76), GITHUB),
-            ("book", "Methodology", BLUE, METHOD_MD),
-            ("file", "Generated Report", TEAL, REPORT_PDF)]
-    for i, (ic_, lab, fill, url) in enumerate(btns):
-        y = 4.2 + i * 0.66
-        sh = box(s, lx, y, lw_, 0.56, [[(lab, True, WHITE)]], fill, size=15, radius=0.5, line=INK, lw=1.25)
+        text(s, x, 4.24 + gh + 0.02, gw, 0.2, [[(cap, True, GREY)]], size=9, align=PP_ALIGN.CENTER)
+    lx, lw_ = 4.55, 4.23
+    btns = [("Prototype Video", SAFFRON, None), ("GitHub Repository", NAVY, GITHUB),
+            ("Methodology", BLUE, METHOD_MD), ("Generated Report", NAVY, REPORT_PDF)]
+    for i, (lab, fill, url) in enumerate(btns):
+        sh = button(s, lx, 4.28 + i * 0.6, lw_, 0.5, lab, fill, url)
         sh.name = f"Link: {lab}"
-        if url:
-            sh.click_action.hyperlink.address = url
-        icon(s, ic_, lx + 0.1, y + 0.06, 0.44)
 
 
 # ------------------------------------------------------------------ build
